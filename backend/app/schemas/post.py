@@ -1,0 +1,77 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+from app.models.post import PostStatus, PostType
+from app.schemas.master import CategoryResponse, LocationResponse
+
+
+class PostAuthorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    avatar_url: str | None = None
+
+
+class PostImageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    url: str
+    public_id: str
+    sort_order: int
+
+
+class PostListItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    type: PostType
+    title: str
+    description: str
+    event_time: datetime
+    storage_note: str | None = None
+    contact_phone: str | None = None
+    status: PostStatus
+    bumped_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    category: CategoryResponse
+    location: LocationResponse
+    author: PostAuthorResponse
+    images: list[PostImageResponse] = []
+
+
+class PostDetailResponse(PostListItemResponse):
+    secret_details: str | None = None
+    is_owner: bool = False
+    is_bookmarked: bool = False
+    reject_reason: str | None = None
+
+
+class PaginatedPostsResponse(BaseModel):
+    items: list[PostListItemResponse]
+    page: int = Field(ge=1)
+    limit: int = Field(ge=1, le=50)
+    total: int
+
+
+class CreatePostImageRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=500)
+    public_id: str = Field(min_length=1, max_length=255)
+    sort_order: int = Field(default=0, ge=0)
+
+
+class CreatePostRequest(BaseModel):
+    type: PostType
+    title: str = Field(min_length=2, max_length=150)
+    description: str = Field(min_length=1)
+    category_id: int = Field(gt=0)
+    location_id: int = Field(gt=0)
+    event_time: datetime
+    storage_note: str | None = Field(default=None, max_length=255)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    secret_details: str | None = None
+    images: list[CreatePostImageRequest] = Field(default_factory=list, max_length=4)

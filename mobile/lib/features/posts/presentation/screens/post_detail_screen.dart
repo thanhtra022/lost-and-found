@@ -1,0 +1,537 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/state_views.dart';
+import '../../../auth/presentation/auth_notifier.dart';
+import '../../domain/post_model.dart';
+import '../posts_notifier.dart';
+
+final postDetailProvider = FutureProvider.family<PostModel, int>((ref, postId) async {
+  final repository = ref.watch(postsRepositoryProvider);
+  final result = await repository.getPostDetail(postId);
+  return result.when(
+    success: (post) => post,
+    failure: (error) => throw Exception(error.message),
+  );
+});
+
+class PostDetailScreen extends ConsumerStatefulWidget {
+  final int postId;
+
+  const PostDetailScreen({super.key, required this.postId});
+
+  @override
+  ConsumerState<PostDetailScreen> createState() => _PostDetailScreenState();
+}
+
+class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
+  int _currentImageIndex = 0;
+
+  Future<void> _makePhoneCall(String phoneNumber) async {
+    final uri = Uri.parse('tel:$phoneNumber');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không thể gọi tới số $phoneNumber')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final postAsync = ref.watch(postDetailProvider(widget.postId));
+    final currentUser = ref.watch(authNotifierProvider).user;
+
+    return postAsync.when(
+      loading: () => Scaffold(
+        appBar: AppBar(title: const Text('Chi tiết tin')),
+        body: const LoadingShimmerView(itemCount: 3),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(title: const Text('Chi tiết tin')),
+        body: ErrorRetryView(
+          message: error.toString().replaceFirst('Exception: ', ''),
+          onRetry: () => ref.refresh(postDetailProvider(widget.postId)),
+        ),
+      ),
+      data: (post) {
+        final isOwner = post.isOwner || (currentUser != null && currentUser.id == post.userId);
+        final isLost = post.isLost;
+        final hasImages = post.images.isNotEmpty;
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Quay lại',
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+            title: Text(
+              isLost ? 'Tin báo mất đồ' : 'Tin nhặt được đồ',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  post.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  color: post.isBookmarked ? Colors.amber : Colors.white,
+                ),
+                tooltip: 'Lưu tin',
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tính năng lưu tin - Code sau')),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.share_outlined),
+                tooltip: 'Chia sẻ bài viết',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: Uri.base.toString()));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Đã sao chép liên kết bài viết vào bộ nhớ tạm!'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          bottomNavigationBar: _buildStickyBottomBar(post, isOwner),
+          body: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Slider ảnh với PageView + InteractiveViewer
+                if (hasImages) ...[
+                  SizedBox(
+                    height: 280,
+                    child: Stack(
+                      children: [
+                        PageView.builder(
+                          itemCount: post.images.length,
+                          onPageChanged: (index) => setState(() => _currentImageIndex = index),
+                          itemBuilder: (context, index) {
+                            final imgUrl = post.images[index].url;
+                            return InteractiveViewer(
+                              panEnabled: true,
+                              minScale: 1.0,
+                              maxScale: 3.0,
+                              child: CachedNetworkImage(
+                                imageUrl: imgUrl,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                placeholder: (_, __) => Container(color: Colors.grey.shade200),
+                                errorWidget: (_, __, ___) => const Center(
+                                  child: Icon(Icons.broken_image, size: 48, color: Colors.grey),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        // Indicator vị trí ảnh
+                        if (post.images.length > 1)
+                          Positioned(
+                            bottom: 12,
+                            right: 16,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.6),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '${_currentImageIndex + 1}/${post.images.length}',
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ] else
+                  Container(
+                    height: 180,
+                    width: double.infinity,
+                    color: Colors.grey.shade100,
+                    child: Center(
+                      child: Icon(
+                        isLost ? Icons.search : Icons.inventory_2_outlined,
+                        size: 64,
+                        color: Colors.grey.shade300,
+                      ),
+                    ),
+                  ),
+
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Badge Loại tin + Trạng thái
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isLost ? AppColors.lost : AppColors.found,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isLost ? 'BÁO MẤT ĐỒ' : 'NHẶT ĐƯỢC ĐỒ',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (post.isResolved)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.resolved,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'ĐÃ TRAO TRẢ',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Tiêu đề bài đăng
+                      Text(
+                        post.title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Thời gian đăng
+                      Text(
+                        'Đăng ngày ${DateFormat('HH:mm - dd/MM/yyyy').format(post.createdAt)}',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 12),
+
+                      // Thông tin chi tiết: Danh mục, Địa điểm, Thời gian xảy ra
+                      _buildDetailRow(
+                        icon: Icons.category_outlined,
+                        title: 'Danh mục',
+                        value: post.category.name,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDetailRow(
+                        icon: Icons.location_on_outlined,
+                        title: 'Địa điểm',
+                        value: post.location.name,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDetailRow(
+                        icon: Icons.access_time,
+                        title: 'Thời gian xảy ra',
+                        value: DateFormat('HH:mm, dd/MM/yyyy').format(post.eventTime),
+                      ),
+
+                      if (post.storageNote != null && post.storageNote!.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildDetailRow(
+                          icon: Icons.lock_clock_outlined,
+                          title: 'Nơi cất giữ hiện tại',
+                          value: post.storageNote!,
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 12),
+
+                      // Mô tả chi tiết
+                      const Text(
+                        'Mô tả chi tiết',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        post.description,
+                        style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.textPrimary),
+                      ),
+
+                      // Đặc điểm bí mật (nếu là chủ bài hoặc admin)
+                      if (post.secretDetails != null) ...[
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade50,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.amber.shade300),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.visibility_off_outlined, size: 18, color: Colors.amber),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Đặc điểm bí mật (Chỉ bạn và Admin thấy):',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                post.secretDetails!,
+                                style: const TextStyle(fontSize: 13, color: Colors.black87),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 16),
+
+                      // Người đăng tin
+                      const Text(
+                        'Người đăng tin',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor: AppColors.primary.withOpacity(0.15),
+                            backgroundImage: post.author.avatarUrl != null
+                                ? CachedNetworkImageProvider(post.author.avatarUrl!)
+                                : null,
+                            child: post.author.avatarUrl == null
+                                ? Text(
+                                    post.author.fullName.isNotEmpty
+                                        ? post.author.fullName[0].toUpperCase()
+                                        : 'U',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  post.author.fullName,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Sinh viên Cao Thắng',
+                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (post.contactPhone != null && post.contactPhone!.isNotEmpty)
+                            IconButton.filled(
+                              icon: const Icon(Icons.phone),
+                              style: IconButton.styleFrom(backgroundColor: AppColors.primary),
+                              onPressed: () => _makePhoneCall(post.contactPhone!),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailRow({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: AppColors.primary),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            const SizedBox(height: 2),
+            Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget? _buildStickyBottomBar(PostModel post, bool isOwner) {
+    if (post.isResolved) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        color: Colors.grey.shade100,
+        child: const Center(
+          child: Text(
+            'Món đồ này đã được trao trả thành công',
+            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+          ),
+        ),
+      );
+    }
+
+    if (isOwner) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.close),
+                label: const Text('Đóng tin'),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Chức năng đóng tin - Code sau')),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.edit),
+                label: const Text('Sửa tin'),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Chức năng sửa tin - Code sau')),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // Người xem khác
+      if (post.isFound) {
+        // Tin Nhặt được: Nút gửi yêu cầu nhận đồ (Claim)
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 8,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: ElevatedButton(
+            onPressed: () {
+              context.go('/claim/new/${post.id}');
+            },
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              backgroundColor: AppColors.secondary,
+            ),
+            child: const Text(
+              'Gửi yêu cầu nhận lại đồ',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+          ),
+        );
+      } else {
+        // Tin Báo mất: Nút liên hệ người mất
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 8,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.phone, color: Colors.white),
+            label: const Text(
+              'Gọi cho người báo mất',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              backgroundColor: AppColors.primary,
+            ),
+            onPressed: () {
+              if (post.contactPhone != null && post.contactPhone!.isNotEmpty) {
+                _makePhoneCall(post.contactPhone!);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Người đăng chưa để lại số điện thoại')),
+                );
+              }
+            },
+          ),
+        );
+      }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.deps import get_current_user, get_db, get_optional_current_user
+from app.models.post import PostType
+from app.models.user import User
+from app.schemas.post import (
+    CreatePostRequest,
+    PaginatedPostsResponse,
+    PostDetailResponse,
+)
+from app.services.post_service import PostService
+
+router = APIRouter(prefix="/posts", tags=["Posts"])
+
+
+@router.post(
+    "",
+    response_model=PostDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_post(
+    req: CreatePostRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PostDetailResponse:
+    return PostService.create_post(
+        db=db,
+        req=req,
+        current_user=current_user,
+    )
+
+
+@router.get("", response_model=PaginatedPostsResponse)
+def get_posts(
+    db: Annotated[Session, Depends(get_db)],
+    type: PostType | None = Query(None, description="Loại tin: lost hoặc found"),
+    category_id: int | None = Query(None, description="Lọc theo danh mục"),
+    location_id: int | None = Query(None, description="Lọc theo địa điểm"),
+    q: str | None = Query(None, description="Tìm kiếm từ khóa trong tiêu đề và nội dung"),
+    page: int = Query(1, ge=1, description="Trang hiện tại"),
+    limit: int = Query(20, ge=1, le=50, description="Số lượng tin trên mỗi trang"),
+) -> PaginatedPostsResponse:
+    return PostService.get_public_posts(
+        db=db,
+        post_type=type,
+        category_id=category_id,
+        location_id=location_id,
+        q=q,
+        page=page,
+        limit=limit,
+    )
+
+
+@router.get("/{id}", response_model=PostDetailResponse)
+def get_post_detail(
+    id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
+) -> PostDetailResponse:
+    return PostService.get_post_detail(db=db, post_id=id, current_user=current_user)

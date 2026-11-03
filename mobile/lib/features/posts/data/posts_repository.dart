@@ -1,0 +1,90 @@
+import 'package:dio/dio.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/result.dart';
+import '../../../core/network/api_endpoints.dart';
+import '../../../core/network/dio_client.dart';
+import '../domain/post_model.dart';
+
+class PostsRepository {
+  final DioClient dioClient;
+
+  PostsRepository({required this.dioClient});
+
+  Future<Result<List<PostModel>>> getPosts({
+    String? type,
+    int? categoryId,
+    int? locationId,
+    String? q,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{
+        'page': page,
+        'limit': limit,
+        if (type != null && type.isNotEmpty) 'type': type,
+        if (categoryId != null) 'category_id': categoryId,
+        if (locationId != null) 'location_id': locationId,
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      };
+
+      final response = await dioClient.dio.get(
+        ApiEndpoints.posts,
+        queryParameters: queryParams,
+      );
+
+      final items = response.data['items'] as List<dynamic>;
+      final posts = items
+          .map((item) => PostModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+
+      return Result.success(posts);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<List<CategoryModel>>> getCategories() async {
+    try {
+      final response = await dioClient.dio.get(ApiEndpoints.categories);
+      final items = response.data as List<dynamic>;
+      final categories = items
+          .map((item) => CategoryModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+      return Result.success(categories);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<List<LocationModel>>> getLocations() async {
+    try {
+      final response = await dioClient.dio.get(ApiEndpoints.locations);
+      final items = response.data as List<dynamic>;
+      final locations = items
+          .map((item) => LocationModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+      return Result.success(locations);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<PostModel>> getPostDetail(int id) async {
+    try {
+      final response = await dioClient.dio.get(ApiEndpoints.postDetail(id));
+      final post = PostModel.fromJson(response.data as Map<String, dynamic>);
+      return Result.success(post);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+}
