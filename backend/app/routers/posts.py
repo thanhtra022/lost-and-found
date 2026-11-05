@@ -68,6 +68,25 @@ def get_my_posts(
         limit=limit,
     )
 
+@router.get("/search", response_model=PaginatedPostsResponse)
+def search_posts(
+    db: Annotated[Session, Depends(get_db)],
+    q: str = Query(..., min_length=1, description="Từ khóa tìm kiếm"),
+    type: PostType | None = Query(None, description="Loại tin: lost hoặc found"),
+    category_id: int | None = Query(None, description="Lọc theo danh mục"),
+    location_id: int | None = Query(None, description="Lọc theo địa điểm"),
+    page: int = Query(1, ge=1, description="Trang hiện tại"),
+    limit: int = Query(20, ge=1, le=50, description="Số tin trên mỗi trang"),
+) -> PaginatedPostsResponse:
+    return PostService.get_public_posts(
+        db=db,
+        post_type=type,
+        category_id=category_id,
+        location_id=location_id,
+        q=q,
+        page=page,
+        limit=limit,
+    )
 @router.get("/{id}", response_model=PostDetailResponse)
 def get_post_detail(
     id: int,

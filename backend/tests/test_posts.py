@@ -59,3 +59,17 @@ def test_get_post_detail_anonymously_hides_secret():
     assert "author" in detail
     assert detail["secret_details"] is None
     assert detail["is_owner"] is False
+def test_search_posts_by_keyword():
+    response = client.get(
+        "/api/v1/posts/search",
+        params={"q": "nâu da bò", "page": 1, "limit": 10},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "items" in data
+    assert data["page"] == 1
+    assert data["limit"] == 10
+    assert data["total"] > 0
+    assert data["total"] == 1
+    assert "nâu da bò" in data["items"][0]["title"].lower()

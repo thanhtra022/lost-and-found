@@ -28,11 +28,12 @@ class PostsRepository {
         if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
       };
 
-      final response = await dioClient.dio.get(
-        ApiEndpoints.posts,
-        queryParameters: queryParams,
-      );
+     final hasQuery = q != null && q.trim().isNotEmpty;
 
+final response = await dioClient.dio.get(
+  hasQuery ? ApiEndpoints.postSearch : ApiEndpoints.posts,
+  queryParameters: queryParams,
+);
       final items = response.data['items'] as List<dynamic>;
       final posts = items
           .map((item) => PostModel.fromJson(item as Map<String, dynamic>))

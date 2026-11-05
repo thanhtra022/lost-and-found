@@ -38,6 +38,7 @@ class ApiEndpoints {
   static String bumpPost(int id) => '/posts/$id/bump';
   static String postComments(int id) => '/posts/$id/comments';
   static String deleteComment(int postId, int commentId) => '/posts/$postId/comments/$commentId';
+  static const String postSearch = '/posts/search';
 
   // 6.5 Claims
   static const String claims = '/claims';
