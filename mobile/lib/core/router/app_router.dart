@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
 import '../../features/posts/presentation/screens/home_screen.dart';
+import '../../features/posts/presentation/screens/create_post_screen.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
 
 import '../../features/profile/presentation/screens/profile_screen.dart';
@@ -26,15 +27,7 @@ class AppRouter {
       GoRoute(
         path: '/post/new',
         name: 'create_post',
-        builder: (context, state) => Scaffold(
-          appBar: AppBar(title: const Text('Đăng tin mới')),
-          body: const Center(
-            child: Text(
-              'Màn hình 04: Đăng tin mới - Code sau',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ),
-        ),
+        builder: (context, state) => const CreatePostScreen(),
       ),
       GoRoute(
         path: '/post/:id',

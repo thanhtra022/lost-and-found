@@ -27,7 +27,7 @@ class CloudinaryService:
     MAX_FILE_SIZE = 5 * 1024 * 1024
 
     @classmethod
-    async def upload_image(cls, file: UploadFile) -> dict[str, str]:
+    async def upload_image(cls, file: UploadFile, current_user: User) -> dict[str, str]:
         content_type = file.content_type or ""
         if content_type.lower() not in cls.ALLOWED_MIME_TYPES:
             raise BadRequestException(
@@ -42,8 +42,9 @@ class CloudinaryService:
                 message="Kích thước ảnh tối đa là 5MB",
             )
 
+        user_folder = f"lostfound/users/{current_user.id}"
         if not (settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET):
-            mock_id = f"lostfound/{uuid.uuid4()}"
+            mock_id = f"{user_folder}/{uuid.uuid4()}"
             logger.info("Dev mock image upload: %s", mock_id)
             return {
                 "secure_url": f"https://res.cloudinary.com/caothang/image/upload/v1/{mock_id}.webp",
@@ -53,7 +54,7 @@ class CloudinaryService:
         try:
             result = cloudinary.uploader.upload(
                 contents,
-                folder="lostfound",
+                public_id=f"{user_folder}/{uuid.uuid4()}",
                 format="webp",
                 quality="auto",
             )
@@ -74,6 +75,7 @@ class CloudinaryService:
 
         if not is_admin:
             is_avatar = current_user.avatar_url and public_id in current_user.avatar_url
+            is_temporary_upload = public_id.startswith(f"lostfound/users/{current_user.id}/")
 
             from sqlalchemy import select
 
@@ -84,7 +86,7 @@ class CloudinaryService:
             )
             is_post_owner = db_session.scalar(stmt) is not None
 
-            if not is_avatar and not is_post_owner:
+            if not is_avatar and not is_post_owner and not is_temporary_upload:
                 raise ForbiddenException(
                     code="FORBIDDEN",
                     message="Bạn không có quyền xóa bức ảnh này",
@@ -92,6 +94,17 @@ class CloudinaryService:
 
         if settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY:
             try:
-                cloudinary.uploader.destroy(public_id)
+                result = cloudinary.uploader.destroy(public_id)
+                if result.get("result") not in {"ok", "not found"}:
+                    raise BadRequestException(
+                        code="DELETE_FAILED",
+                        message="Không thể xóa ảnh. Vui lòng thử lại sau",
+                    )
             except Exception as e:
-                logger.warning("Cloudinary destroy failed: %s", str(e))
+                logger.error("Cloudinary destroy failed: %s", str(e))
+                if isinstance(e, BadRequestException):
+                    raise
+                raise BadRequestException(
+                    code="DELETE_FAILED",
+                    message="Không thể xóa ảnh. Vui lòng thử lại sau",
+                ) from e

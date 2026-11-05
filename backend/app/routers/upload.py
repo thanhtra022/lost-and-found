@@ -16,7 +16,7 @@ async def upload_image(
     file: Annotated[UploadFile, File(...)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, str]:
-    return await CloudinaryService.upload_image(file)
+    return await CloudinaryService.upload_image(file, current_user)
 
 
 @router.delete("/image/{public_id:path}", response_model=MessageResponse)

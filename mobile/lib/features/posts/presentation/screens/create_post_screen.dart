@@ -1,0 +1,511 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/image_upload_picker.dart';
+import '../../domain/post_model.dart';
+import '../posts_notifier.dart';
+
+enum _PostType { lost, found }
+
+class CreatePostScreen extends ConsumerStatefulWidget {
+  const CreatePostScreen({super.key});
+
+  @override
+  ConsumerState<CreatePostScreen> createState() => _CreatePostScreenState();
+}
+
+class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _phoneController = TextEditingController();
+
+  List<CategoryModel> _categories = [];
+  List<LocationModel> _locations = [];
+  List<UploadedImageData> _images = [];
+  _PostType _type = _PostType.lost;
+  int? _categoryId;
+  int? _locationId;
+  DateTime _eventTime = DateTime.now();
+  bool _isLoadingOptions = true;
+  bool _isSubmitting = false;
+  bool _isUploadingImage = false;
+  String? _optionsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOptions();
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadOptions() async {
+    setState(() {
+      _isLoadingOptions = true;
+      _optionsError = null;
+    });
+
+    final repository = ref.read(postsRepositoryProvider);
+    final categoryResult = await repository.getCategories();
+    final locationResult = await repository.getLocations();
+    String? errorMessage;
+
+    categoryResult.when(
+      success: (categories) => _categories = categories,
+      failure: (error) => errorMessage = error.message,
+    );
+    locationResult.when(
+      success: (locations) => _locations = locations,
+      failure: (error) {
+        errorMessage = errorMessage == null
+            ? error.message
+            : '$errorMessage\n${error.message}';
+      },
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isLoadingOptions = false;
+      _optionsError = errorMessage;
+    });
+  }
+
+  Future<void> _selectDate() async {
+    final now = DateTime.now();
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: _eventTime.isAfter(now) ? now : _eventTime,
+      firstDate: DateTime(2000),
+      lastDate: now,
+      helpText: 'Chọn ngày xảy ra sự việc',
+    );
+    if (selectedDate == null || !mounted) return;
+
+    setState(() {
+      _eventTime = DateTime(
+        selectedDate.year,
+        selectedDate.month,
+        selectedDate.day,
+        _eventTime.hour,
+        _eventTime.minute,
+      );
+    });
+  }
+
+  Future<void> _selectTime() async {
+    final selectedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_eventTime),
+      helpText: 'Chọn giờ xảy ra sự việc',
+    );
+    if (selectedTime == null || !mounted) return;
+
+    setState(() {
+      _eventTime = DateTime(
+        _eventTime.year,
+        _eventTime.month,
+        _eventTime.day,
+        selectedTime.hour,
+        selectedTime.minute,
+      );
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting || _isUploadingImage) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_categoryId == null || _locationId == null) {
+      _showMessage('Vui lòng chọn danh mục và vị trí trong trường.');
+      return;
+    }
+    if (_images.isEmpty) {
+      _showMessage('Vui lòng đính kèm ít nhất một ảnh minh chứng.');
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final result = await ref.read(postsRepositoryProvider).createPost(
+          type: _type == _PostType.lost ? 'lost' : 'found',
+          title: _titleController.text,
+          description: _descriptionController.text,
+          categoryId: _categoryId!,
+          locationId: _locationId!,
+          eventTime: _eventTime,
+          contactPhone: _phoneController.text,
+          images: _images.asMap().entries.map((entry) {
+            return {
+              'url': entry.value.url,
+              'public_id': entry.value.publicId,
+              'sort_order': entry.key,
+            };
+          }).toList(),
+        );
+
+    if (!mounted) return;
+    result.when(
+      success: (_) => _showSuccessDialog(),
+      failure: (error) {
+        setState(() => _isSubmitting = false);
+        _showMessage(error.message);
+      },
+    );
+  }
+
+  Future<void> _showSuccessDialog() async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 44),
+        title: const Text('Đăng tin thành công'),
+        content: const Text(
+          'Tin của bạn đã được gửi và đang chờ Ban quản trị duyệt.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context.go('/home');
+            },
+            child: const Text('Về Trang chủ'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) setState(() => _isSubmitting = false);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('Đăng tin mới')),
+      body: SafeArea(
+        child: _isLoadingOptions
+            ? const Center(child: CircularProgressIndicator())
+            : _optionsError != null
+                ? _buildOptionsError()
+                : Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: AbsorbPointer(
+                            absorbing: _isSubmitting,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                              child: _buildForm(),
+                            ),
+                          ),
+                        ),
+                        _buildSubmitButton(),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+
+  Widget _buildOptionsError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 44, color: AppColors.error),
+            const SizedBox(height: 12),
+            Text(_optionsError!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _loadOptions,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Thử tải lại'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _FieldLabel('Loại tin đăng'),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<_PostType>(
+            segments: const [
+              ButtonSegment(
+                value: _PostType.lost,
+                icon: Icon(Icons.search),
+                label: Text('Tôi bị mất đồ'),
+              ),
+              ButtonSegment(
+                value: _PostType.found,
+                icon: Icon(Icons.inventory_2_outlined),
+                label: Text('Tôi nhặt được đồ'),
+              ),
+            ],
+            selected: {_type},
+            onSelectionChanged: (selection) {
+              setState(() => _type = selection.first);
+            },
+          ),
+        ),
+        const SizedBox(height: 22),
+        const _FieldLabel('Danh mục'),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<int>(
+          value: _categoryId,
+          isExpanded: true,
+          decoration: _inputDecoration('Chọn danh mục', Icons.category_outlined),
+          items: _categories
+              .map((category) => DropdownMenuItem(
+                    value: category.id,
+                    child: Text(category.name, overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+          validator: (value) => value == null ? 'Vui lòng chọn danh mục' : null,
+          onChanged: (value) => setState(() => _categoryId = value),
+        ),
+        const SizedBox(height: 18),
+        const _FieldLabel('Vị trí trong trường'),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<int>(
+          value: _locationId,
+          isExpanded: true,
+          decoration: _inputDecoration(
+            'Chọn tòa nhà hoặc khu vực',
+            Icons.location_on_outlined,
+          ),
+          items: _locations
+              .map((location) => DropdownMenuItem(
+                    value: location.id,
+                    child: Text(location.name, overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+          validator: (value) => value == null ? 'Vui lòng chọn vị trí' : null,
+          onChanged: (value) => setState(() => _locationId = value),
+        ),
+        const SizedBox(height: 18),
+        const _FieldLabel('Thời gian xảy ra sự việc'),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _DateTimeButton(
+                icon: Icons.calendar_month_outlined,
+                value: '${_eventTime.day.toString().padLeft(2, '0')}/'
+                    '${_eventTime.month.toString().padLeft(2, '0')}/'
+                    '${_eventTime.year}',
+                onTap: _selectDate,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _DateTimeButton(
+                icon: Icons.schedule_outlined,
+                value: '${_eventTime.hour.toString().padLeft(2, '0')}:'
+                    '${_eventTime.minute.toString().padLeft(2, '0')}',
+                onTap: _selectTime,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const _FieldLabel('Tiêu đề'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _titleController,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 150,
+          decoration: _inputDecoration(
+            _type == _PostType.lost ? 'Ví dụ: Mất ví màu đen' : 'Ví dụ: Nhặt được ví màu đen',
+            Icons.title,
+          ),
+          validator: (value) {
+            final title = value?.trim() ?? '';
+            if (title.length < 6) return 'Tiêu đề phải có ít nhất 6 ký tự';
+            return null;
+          },
+        ),
+        const SizedBox(height: 8),
+        const _FieldLabel('Mô tả chi tiết'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _descriptionController,
+          textCapitalization: TextCapitalization.sentences,
+          minLines: 4,
+          maxLines: 7,
+          decoration: _inputDecoration(
+            'Mô tả đặc điểm, màu sắc và thông tin giúp nhận diện...',
+            Icons.notes_outlined,
+          ),
+          validator: (value) {
+            if ((value?.trim().length ?? 0) < 10) {
+              return 'Mô tả phải có ít nhất 10 ký tự';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        const _FieldLabel('Số điện thoại liên hệ (không bắt buộc)'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _phoneController,
+          keyboardType: TextInputType.phone,
+          maxLength: 20,
+          decoration: _inputDecoration('Số điện thoại', Icons.phone_outlined),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            const Expanded(child: _FieldLabel('Ảnh minh chứng')),
+            Text(
+              '${_images.length}/4 · Bắt buộc ít nhất 1 ảnh',
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        ImageUploadPicker(
+          maxImages: 4,
+          onImagesChanged: (images) {
+            if (mounted) setState(() => _images = images);
+          },
+          onUploadStateChanged: (uploading) {
+            if (mounted) setState(() => _isUploadingImage = uploading);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubmitButton() {
+    final canSubmit = !_isSubmitting && !_isUploadingImage;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: ElevatedButton(
+        onPressed: canSubmit ? _submit : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+        child: _isSubmitting
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : Text(_isUploadingImage ? 'Đang tải ảnh...' : 'Đăng tin'),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint, IconData icon) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: Icon(icon, size: 20),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+    );
+  }
+
+}
+
+class _FieldLabel extends StatelessWidget {
+  final String text;
+
+  const _FieldLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+}
+
+class _DateTimeButton extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final VoidCallback onTap;
+
+  const _DateTimeButton({
+    required this.icon,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.primary, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                value,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
