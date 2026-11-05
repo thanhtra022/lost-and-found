@@ -7,6 +7,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/auth_notifier.dart';
 
+import 'package:go_router/go_router.dart';
+import '../../../posts/presentation/posts_notifier.dart';
+import '../../../posts/presentation/widgets/post_card.dart';
+
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -15,6 +19,24 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+
+  String _postStatusLabel(String status) {
+  switch (status) {
+    case 'pending':
+      return 'Chờ duyệt';
+    case 'approved':
+      return 'Đã duyệt';
+    case 'rejected':
+      return 'Từ chối';
+    case 'resolved':
+      return 'Đã trao trả';
+    case 'closed':
+      return 'Đã đóng';
+    default:
+      return status;
+  }
+}
+
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
 
@@ -258,7 +280,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  @override
+  
+  Widget _buildMyPostsTab() {
+  final postsAsync = ref.watch(myPostsProvider);
+
+  return postsAsync.when(
+    loading: () => const Center(child: CircularProgressIndicator()),
+    error: (error, _) => Center(
+      child: Text('Không thể tải tin đã đăng: $error'),
+    ),
+    data: (result) => result.when(
+      success: (posts) {
+        if (posts.isEmpty) {
+          return const Center(child: Text('Bạn chưa đăng tin nào'));
+        }
+
+        return ListView.builder(
+          itemCount: posts.length,
+          itemBuilder: (context, index) {
+            final post = posts[index];
+            
+            return Column(
+              children: [
+              Chip(label: Text(_postStatusLabel(post.status))),
+              PostCard(
+                post: post,
+                onTap: () => context.push('/post/${post.id}'),
+              ),
+            ],
+          );
+          },
+        );
+      },
+      failure: (error) => Center(
+        child: Text('Không thể tải tin đã đăng: ${error.message}'),
+      ),
+    ),
+  );
+}
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider).user;
 

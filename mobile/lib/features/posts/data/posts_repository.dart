@@ -87,4 +87,27 @@ class PostsRepository {
       return Result.failure(AppError.client(e.toString()));
     }
   }
+
+  Future<Result<List<PostModel>>> getMyPosts({
+  int page = 1,
+  int limit = 20,
+}) async {
+  try {
+    final response = await dioClient.dio.get(
+      ApiEndpoints.myPosts,
+      queryParameters: {'page': page, 'limit': limit},
+    );
+
+    final items = response.data['items'] as List<dynamic>;
+    final posts = items
+        .map((item) => PostModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+
+    return Result.success(posts);
+  } on DioException catch (e) {
+    return Result.failure(AppError.fromDioException(e));
+  } catch (e) {
+    return Result.failure(AppError.client(e.toString()));
+  }
+}
 }

@@ -174,3 +174,38 @@ class PostService:
         )
 
         return detail
+    @staticmethod
+    def get_my_posts(
+        db: Session,
+        current_user: User,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PaginatedPostsResponse:
+        offset = (page - 1) * limit
+
+        total = db.scalar(
+            select(func.count(Post.id)).where(Post.user_id == current_user.id)
+        ) or 0
+
+        query = (
+            select(Post)
+            .options(
+                joinedload(Post.category),
+                joinedload(Post.location),
+                joinedload(Post.author),
+                joinedload(Post.images),
+            )
+            .where(Post.user_id == current_user.id)
+            .order_by(func.coalesce(Post.bumped_at, Post.created_at).desc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        posts = db.scalars(query).unique().all()
+
+        return PaginatedPostsResponse(
+            items=[PostListItemResponse.model_validate(post) for post in posts],
+            page=page,
+            limit=limit,
+            total=total,
+        )
