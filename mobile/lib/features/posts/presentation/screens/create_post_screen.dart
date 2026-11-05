@@ -169,7 +169,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         icon: const Icon(Icons.check_circle, color: AppColors.success, size: 44),
         title: const Text('Đăng tin thành công'),
         content: const Text(
-          'Tin của bạn đã được gửi và đang chờ Ban quản trị duyệt.',
+          'Bài viết đã gửi và đang chờ Admin duyệt',
           textAlign: TextAlign.center,
         ),
         actions: [

@@ -51,6 +51,22 @@ async def get_current_user(
 
     return user
 
+async def require_valid_student(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if current_user.role != UserRole.STUDENT:
+        raise ForbiddenException(
+            code="STUDENT_ACCOUNT_REQUIRED",
+            message="Chỉ tài khoản sinh viên mới được đăng tin",
+        )
+
+    if not current_user.is_verified:
+        raise ForbiddenException(
+            code="STUDENT_ACCOUNT_NOT_VERIFIED",
+            message="Tài khoản sinh viên chưa được xác thực",
+        )
+
+    return current_user
 
 async def get_optional_current_user(
     token: Annotated[str | None, Depends(oauth2_scheme_optional)],

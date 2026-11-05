@@ -3,7 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.deps import get_current_user, get_db, get_optional_current_user
+from app.deps import (
+    get_current_user,
+    get_db,
+    get_optional_current_user,
+    require_valid_student,
+)
+
 from app.models.post import PostType
 from app.models.user import User
 from app.schemas.post import (
@@ -23,7 +29,7 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 )
 def create_post(
     req: CreatePostRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_valid_student)],
     db: Annotated[Session, Depends(get_db)],
 ) -> PostDetailResponse:
     return PostService.create_post(
