@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.config import settings
 from app.core.errors import AppException
 from app.routers.auth import router as auth_router
+from app.routers.admin import router as admin_router
 from app.routers.master import router as master_router
 from app.routers.posts import router as posts_router
 from app.routers.upload import router as upload_router
@@ -128,3 +129,4 @@ app.include_router(users_router, prefix=settings.API_V1_PREFIX)
 app.include_router(master_router, prefix=settings.API_V1_PREFIX)
 app.include_router(posts_router, prefix=settings.API_V1_PREFIX)
 app.include_router(upload_router, prefix=settings.API_V1_PREFIX)
+app.include_router(admin_router, prefix=settings.API_V1_PREFIX)
