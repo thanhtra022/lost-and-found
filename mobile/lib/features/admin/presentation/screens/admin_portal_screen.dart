@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../auth/presentation/auth_notifier.dart';
@@ -31,11 +32,41 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider).user;
-    if (user?.role != 'admin') {
+    if (user == null || user.role != 'admin') {
       return Scaffold(
-        appBar: AppBar(title: const Text('Từ chối truy cập')),
-        body: const Center(
-          child: Text('Bạn không có quyền truy cập vào Phân hệ Quản trị viên.'),
+        appBar: AppBar(title: const Text('Admin Portal')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.error),
+                const SizedBox(height: 16),
+                const Text(
+                  'Yêu cầu đăng nhập Quản trị viên',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Phiên làm việc đã hết hạn hoặc bạn chưa đăng nhập tài khoản Admin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.login),
+                  label: const Text('Đăng nhập tài khoản Admin'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                  onPressed: () => context.go('/auth'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -75,6 +106,56 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
+  Widget _buildTabError(String title, dynamic error, VoidCallback onRetry) {
+    final errStr = error.toString();
+    final is401 = errStr.contains('401');
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              is401 ? Icons.lock_clock_outlined : Icons.cloud_off_outlined,
+              size: 54,
+              color: is401 ? Colors.orange : AppColors.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              is401 ? 'Phiên làm việc đã hết hạn' : title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              is401
+                  ? 'Phiên đăng nhập quản trị viên đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.'
+                  : 'Không thể kết nối đến máy chủ: $errStr',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              icon: Icon(is401 ? Icons.login : Icons.refresh),
+              label: Text(is401 ? 'Đăng nhập lại' : 'Thử lại'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: is401 ? AppColors.primary : null,
+                foregroundColor: is401 ? Colors.white : null,
+              ),
+              onPressed: () {
+                if (is401) {
+                  context.go('/auth');
+                } else {
+                  onRetry();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPendingPostsTab() {
     return FutureBuilder(
       future: ref.read(dioClientProvider).dio.get('/admin/posts/pending'),
@@ -83,7 +164,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(child: Text('Lỗi tải danh sách: ${snapshot.error}'));
+          return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error, () => setState(() {}));
         }
         final data = snapshot.data?.data;
         final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -146,7 +227,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(child: Text('Lỗi tải danh sách claim: ${snapshot.error}'));
+          return _buildTabError('Lỗi tải danh sách yêu cầu nhận đồ', snapshot.error, () => setState(() {}));
         }
         final list = (snapshot.data?.data as List<dynamic>?) ?? [];
         if (list.isEmpty) {
@@ -191,7 +272,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(child: Text('Lỗi tải danh sách người dùng: ${snapshot.error}'));
+          return _buildTabError('Lỗi tải danh sách người dùng', snapshot.error, () => setState(() {}));
         }
         final users = (snapshot.data?.data as List<dynamic>?) ?? [];
 
@@ -736,19 +817,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Lỗi nạp thống kê: ${snapshot.error}'),
-                const SizedBox(height: 8),
-                ElevatedButton(
-                  onPressed: () => setState(() {}),
-                  child: const Text('Thử lại'),
-                ),
-              ],
-            ),
-          );
+          return _buildTabError('Lỗi nạp thống kê', snapshot.error, () => setState(() {}));
         }
         final stats = snapshot.data?.data as Map<String, dynamic>? ?? {};
         final totalPosts = stats['total_posts'] ?? 0;
