@@ -111,9 +111,10 @@ class _ImageUploadPickerState extends ConsumerState<ImageUploadPicker> {
 
     try {
       final dio = ref.read(dioClientProvider).dio;
+      final bytes = await pickedFile.readAsBytes();
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          pickedFile.path,
+        'file': MultipartFile.fromBytes(
+          bytes,
           filename: pickedFile.name,
         ),
       });
