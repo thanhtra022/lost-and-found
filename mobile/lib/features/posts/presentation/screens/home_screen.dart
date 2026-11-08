@@ -709,7 +709,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.person_outline, color: AppColors.primary),
-                title: const Text('Hồ sơ & Đổi ảnh đại diện', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('Hồ sơ', style: TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
                 onTap: () {
                   Navigator.pop(ctx);
