@@ -34,11 +34,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   bool _isLoadingOptions = true;
   bool _isSubmitting = false;
   bool _isUploadingImage = false;
+  bool _hasInitializedPhone = false;
   String? _optionsError;
 
   @override
   void initState() {
     super.initState();
+    final currentUser = ref.read(authNotifierProvider).user;
+    if (currentUser?.phone != null && currentUser!.phone!.trim().isNotEmpty) {
+      _phoneController.text = currentUser.phone!.trim();
+      _hasInitializedPhone = true;
+    }
     _loadOptions();
   }
 
@@ -198,6 +204,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
+
+    if (!_hasInitializedPhone && user?.phone != null && user!.phone!.trim().isNotEmpty) {
+      _phoneController.text = user.phone!.trim();
+      _hasInitializedPhone = true;
+    }
 
     if (!authState.isAuthenticated || user == null) {
       return Scaffold(
