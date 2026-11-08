@@ -279,7 +279,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         DropdownButtonFormField<int>(
           value: _categoryId,
           isExpanded: true,
-          decoration: _inputDecoration('Chọn danh mục', Icons.category_outlined),
+          decoration: _inputDecoration('Chọn danh mục'),
           items: _categories
               .map((category) => DropdownMenuItem(
                     value: category.id,
@@ -301,10 +301,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         DropdownButtonFormField<int>(
           value: _locationId,
           isExpanded: true,
-          decoration: _inputDecoration(
-            'Chọn tòa nhà hoặc khu vực',
-            Icons.location_on_outlined,
-          ),
+          decoration: _inputDecoration('Chọn tòa nhà hoặc khu vực'),
           items: _locations
               .map((location) => DropdownMenuItem(
                     value: location.id,
@@ -348,7 +345,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           maxLength: 150,
           decoration: _inputDecoration(
             _type == _PostType.lost ? 'Ví dụ: Mất ví màu đen' : 'Ví dụ: Nhặt được ví màu đen',
-            Icons.title,
           ),
           validator: (value) {
             final title = value?.trim() ?? '';
@@ -366,7 +362,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           maxLines: 7,
           decoration: _inputDecoration(
             'Mô tả đặc điểm, màu sắc và thông tin giúp nhận diện...',
-            Icons.notes_outlined,
           ),
           validator: (value) {
             if ((value?.trim().length ?? 0) < 10) {
@@ -382,7 +377,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           controller: _phoneController,
           keyboardType: TextInputType.phone,
           maxLength: 20,
-          decoration: _inputDecoration('Số điện thoại', Icons.phone_outlined),
+          decoration: _inputDecoration('Số điện thoại'),
         ),
         const SizedBox(height: 18),
         Row(
@@ -441,10 +436,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     );
   }
 
-  InputDecoration _inputDecoration(String hint, IconData icon) {
+  InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, size: 20),
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
