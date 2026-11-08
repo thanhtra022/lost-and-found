@@ -200,6 +200,23 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     );
   }
 
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      title: const Text('Đăng tin mới'),
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back),
+        tooltip: 'Quay lại',
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/home');
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
@@ -213,7 +230,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (!authState.isAuthenticated || user == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Đăng tin mới')),
+        appBar: _buildAppBar(),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -244,7 +261,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (user.role == 'admin') {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Đăng tin mới')),
+        appBar: _buildAppBar(),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -274,7 +291,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Đăng tin mới')),
+      appBar: _buildAppBar(),
       body: SafeArea(
         child: _isLoadingOptions
             ? const Center(child: CircularProgressIndicator())
