@@ -17,6 +17,10 @@ class AppRouter {
     initialLocation: '/home',
     routes: [
       GoRoute(
+        path: '/',
+        redirect: (context, state) => '/home',
+      ),
+      GoRoute(
         path: '/auth',
         name: 'auth',
         builder: (context, state) => const AuthScreen(),

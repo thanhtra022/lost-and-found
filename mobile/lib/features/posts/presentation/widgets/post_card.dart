@@ -195,38 +195,45 @@ class PostCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: AppColors.primary.withOpacity(0.15),
-                            backgroundImage: post.author.avatarUrl != null
-                                ? CachedNetworkImageProvider(post.author.avatarUrl!)
-                                : null,
-                            child: post.author.avatarUrl == null
-                                ? Text(
-                                    post.author.fullName.isNotEmpty
-                                        ? post.author.fullName[0].toUpperCase()
-                                        : 'U',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            post.author.fullName,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 12,
+                              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                              backgroundImage: post.author.avatarUrl != null
+                                  ? CachedNetworkImageProvider(post.author.avatarUrl!)
+                                  : null,
+                              child: post.author.avatarUrl == null
+                                  ? Text(
+                                      post.author.fullName.isNotEmpty
+                                          ? post.author.fullName[0].toUpperCase()
+                                          : 'U',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primary,
+                                      ),
+                                    )
+                                  : null,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                post.author.fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         _formatTime(post.createdAt),
                         style: const TextStyle(

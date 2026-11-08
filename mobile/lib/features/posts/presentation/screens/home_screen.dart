@@ -36,7 +36,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
     // Infinite scroll: SPEC §10 (extentAfter < 200)
     _scrollController.addListener(() {
-      if (_scrollController.position.extentAfter < 200) {
+      if (_scrollController.hasClients && _scrollController.position.extentAfter < 200) {
         ref.read(postsNotifierProvider.notifier).fetchPosts(refresh: false);
       }
     });
