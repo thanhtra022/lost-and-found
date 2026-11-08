@@ -76,6 +76,8 @@ class EmailService:
                 from email.header import Header
                 from email.utils import formataddr
 
+                msg = MIMEText(body, "plain", "utf-8")
+                msg["Subject"] = Header(subject, "utf-8")
                 sender_name = str(Header("Đồ Thất Lạc Cao Thắng", "utf-8"))
                 msg["From"] = formataddr((sender_name, settings.SMTP_USER))
                 msg["To"] = user.email

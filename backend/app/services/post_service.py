@@ -5,6 +5,7 @@ from app.core.errors import ForbiddenException, NotFoundException
 from app.models.category import Category
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
+from app.models.post_bookmark import PostBookmark
 from app.models.post_image import PostImage
 from app.models.user import User, UserRole
 from app.schemas.post import (
@@ -150,6 +151,16 @@ class PostService:
 
         visible_secret_details = post.secret_details if (is_owner or is_admin) else None
 
+        is_bookmarked = False
+        if current_user is not None:
+            bookmark_exists = db.scalar(
+                select(PostBookmark.id).where(
+                    PostBookmark.user_id == current_user.id,
+                    PostBookmark.post_id == post.id,
+                )
+            )
+            is_bookmarked = bookmark_exists is not None
+
         detail = PostDetailResponse(
             id=post.id,
             user_id=post.user_id,
@@ -169,11 +180,70 @@ class PostService:
             images=post.images,
             secret_details=visible_secret_details,
             is_owner=is_owner,
-            is_bookmarked=False,
+            is_bookmarked=is_bookmarked,
             reject_reason=post.reject_reason if (is_owner or is_admin) else None,
         )
 
         return detail
+
+    @staticmethod
+    def toggle_bookmark(db: Session, post_id: int, current_user: User) -> bool:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="NOT_FOUND", message="Không tìm thấy bài viết")
+
+        bookmark = db.scalar(
+            select(PostBookmark).where(
+                PostBookmark.user_id == current_user.id,
+                PostBookmark.post_id == post_id,
+            )
+        )
+        if bookmark:
+            db.delete(bookmark)
+            db.commit()
+            return False
+        else:
+            new_bookmark = PostBookmark(user_id=current_user.id, post_id=post_id)
+            db.add(new_bookmark)
+            db.commit()
+            return True
+
+    @staticmethod
+    def get_my_bookmarks(
+        db: Session,
+        current_user: User,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PaginatedPostsResponse:
+        offset = (page - 1) * limit
+
+        total = db.scalar(
+            select(func.count(PostBookmark.id)).where(PostBookmark.user_id == current_user.id)
+        ) or 0
+
+        query = (
+            select(Post)
+            .join(PostBookmark, PostBookmark.post_id == Post.id)
+            .options(
+                joinedload(Post.category),
+                joinedload(Post.location),
+                joinedload(Post.author),
+                joinedload(Post.images),
+            )
+            .where(PostBookmark.user_id == current_user.id)
+            .order_by(PostBookmark.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        posts = db.scalars(query).unique().all()
+
+        return PaginatedPostsResponse(
+            items=[PostListItemResponse.model_validate(p) for p in posts],
+            page=page,
+            limit=limit,
+            total=total,
+        )
     @staticmethod
     def get_my_posts(
         db: Session,

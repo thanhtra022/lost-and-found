@@ -2,10 +2,11 @@ import random
 import string
 from datetime import UTC, datetime
 from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import BadRequestException, ConflictException, ForbiddenException, NotFoundException
+from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.models.claim_request import ClaimRequest, ClaimStatus
 from app.models.post import Post, PostStatus
 from app.models.user import User

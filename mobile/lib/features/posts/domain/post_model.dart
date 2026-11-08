@@ -157,4 +157,31 @@ class PostModel {
       rejectReason: json['reject_reason'] as String?,
     );
   }
+
+  PostModel copyWith({
+    bool? isBookmarked,
+  }) {
+    return PostModel(
+      id: id,
+      userId: userId,
+      type: type,
+      title: title,
+      description: description,
+      eventTime: eventTime,
+      storageNote: storageNote,
+      contactPhone: contactPhone,
+      status: status,
+      bumpedAt: bumpedAt,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      category: category,
+      location: location,
+      author: author,
+      images: images,
+      secretDetails: secretDetails,
+      isOwner: isOwner,
+      isBookmarked: isBookmarked ?? this.isBookmarked,
+      rejectReason: rejectReason,
+    );
+  }
 }

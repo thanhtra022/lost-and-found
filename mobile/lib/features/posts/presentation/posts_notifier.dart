@@ -18,6 +18,10 @@ final myPostsProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(postsRepositoryProvider).getMyPosts();
 });
 
+final myBookmarksProvider = FutureProvider.autoDispose((ref) {
+  return ref.watch(postsRepositoryProvider).getMyBookmarks();
+});
+
 class PostsNotifier extends StateNotifier<PostsState> {
   final PostsRepository repository;
   Timer? _searchDebounceTimer;

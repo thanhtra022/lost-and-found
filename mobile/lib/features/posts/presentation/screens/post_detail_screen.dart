@@ -31,6 +31,60 @@ class PostDetailScreen extends ConsumerStatefulWidget {
 
 class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   int _currentImageIndex = 0;
+  bool? _isBookmarked;
+  bool _isTogglingBookmark = false;
+
+  Future<void> _toggleBookmark(PostModel post) async {
+    final currentUser = ref.read(authNotifierProvider).user;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Vui lòng đăng nhập để lưu tin'),
+          action: SnackBarAction(
+            label: 'Đăng nhập',
+            textColor: Colors.amber,
+            onPressed: () => context.push('/auth'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final currentStatus = _isBookmarked ?? post.isBookmarked;
+    final targetStatus = !currentStatus;
+
+    setState(() {
+      _isBookmarked = targetStatus;
+      _isTogglingBookmark = true;
+    });
+
+    final res = await ref.read(postsRepositoryProvider).toggleBookmark(widget.postId);
+    if (!mounted) return;
+
+    setState(() => _isTogglingBookmark = false);
+
+    res.when(
+      success: (serverBookmarked) {
+        setState(() => _isBookmarked = serverBookmarked);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(serverBookmarked ? 'Đã lưu tin vào danh sách yêu thích' : 'Đã bỏ lưu tin'),
+            duration: const Duration(seconds: 2),
+            backgroundColor: serverBookmarked ? AppColors.primary : const Color(0xFF475569),
+          ),
+        );
+      },
+      failure: (error) {
+        setState(() => _isBookmarked = currentStatus);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Không thể cập nhật: ${error.message}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      },
+    );
+  }
 
   Future<void> _makePhoneCall(String phoneNumber) async {
     final uri = Uri.parse('tel:$phoneNumber');
@@ -87,16 +141,21 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             ),
             actions: [
               IconButton(
-                icon: Icon(
-                  post.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                  color: post.isBookmarked ? Colors.amber : Colors.white,
-                ),
-                tooltip: 'Lưu tin',
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tính năng lưu tin - Code sau')),
-                  );
-                },
+                icon: _isTogglingBookmark
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        (_isBookmarked ?? post.isBookmarked) ? Icons.bookmark : Icons.bookmark_border,
+                        color: (_isBookmarked ?? post.isBookmarked) ? Colors.amber : Colors.white,
+                      ),
+                tooltip: (_isBookmarked ?? post.isBookmarked) ? 'Bỏ lưu tin' : 'Lưu tin',
+                onPressed: _isTogglingBookmark ? null : () => _toggleBookmark(post),
               ),
               IconButton(
                 icon: const Icon(Icons.share_outlined),

@@ -323,7 +323,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = ref.watch(authNotifierProvider).user;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
@@ -342,6 +342,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ],
           bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             labelColor: AppColors.primary,
             unselectedLabelColor: Color(0xFF64748B),
             indicatorColor: AppColors.primary,
@@ -350,6 +352,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             tabs: [
               Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
               Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
+              Tab(icon: Icon(Icons.bookmark_outline), text: 'Tin đã lưu'),
               Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
             ],
           ),
@@ -358,6 +361,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             _buildProfileInfoTab(user),
             _buildMyPostsTab(),
+            _buildMyBookmarksTab(),
             _buildMyClaimsTab(),
           ],
         ),
@@ -841,6 +845,69 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         },
         failure: (error) => Center(
           child: Text('Không thể tải tin đã đăng: ${error.message}'),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyBookmarksTab() {
+    final bookmarksAsync = ref.watch(myBookmarksProvider);
+
+    return bookmarksAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Center(
+        child: Text('Không thể tải tin đã lưu: $error'),
+      ),
+      data: (result) => result.when(
+        success: (posts) {
+          if (posts.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: () async => ref.refresh(myBookmarksProvider),
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(
+                    child: Column(
+                      children: [
+                        Icon(Icons.bookmark_outline, size: 64, color: Color(0xFF94A3B8)),
+                        SizedBox(height: 12),
+                        Text(
+                          'Bạn chưa lưu tin nào',
+                          style: TextStyle(fontSize: 16, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Hãy bấm vào biểu tượng bookmark trên tin để lưu lại xem sau',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: () async => ref.refresh(myBookmarksProvider),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              itemCount: posts.length,
+              itemBuilder: (context, index) {
+                final post = posts[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: PostCard(
+                    post: post,
+                    onTap: () => context.push('/post/${post.id}'),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+        failure: (error) => Center(
+          child: Text('Không thể tải tin đã lưu: ${error.message}'),
         ),
       ),
     );

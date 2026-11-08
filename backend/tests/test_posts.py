@@ -73,3 +73,28 @@ def test_search_posts_by_keyword():
     assert data["total"] > 0
     assert data["total"] == 1
     assert "nâu da bò" in data["items"][0]["title"].lower()
+
+
+def test_toggle_bookmark_service():
+    from unittest.mock import Mock
+    from app.models.post import Post, PostStatus
+    from app.models.post_bookmark import PostBookmark
+    from app.models.user import User
+    from app.services.post_service import PostService
+
+    db = Mock()
+    user = User(id=1, email="test@caothang.edu.vn")
+    post = Post(id=5, user_id=2, status=PostStatus.APPROVED)
+
+    # First toggle: not bookmarked yet -> creates bookmark
+    db.scalar.side_effect = [post, None]
+    bookmarked = PostService.toggle_bookmark(db=db, post_id=5, current_user=user)
+    assert bookmarked is True
+    assert db.add.called
+
+    # Second toggle: already bookmarked -> deletes bookmark
+    existing_bookmark = PostBookmark(id=1, user_id=1, post_id=5)
+    db.scalar.side_effect = [post, existing_bookmark]
+    bookmarked_again = PostService.toggle_bookmark(db=db, post_id=5, current_user=user)
+    assert bookmarked_again is False
+    assert db.delete.called

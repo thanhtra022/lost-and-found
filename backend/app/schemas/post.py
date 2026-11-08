@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
+
 from app.models.post import PostStatus, PostType
 from app.schemas.master import CategoryResponse, LocationResponse
 
@@ -56,6 +57,11 @@ class PaginatedPostsResponse(BaseModel):
     page: int = Field(ge=1)
     limit: int = Field(ge=1, le=50)
     total: int
+
+
+class BookmarkToggleResponse(BaseModel):
+    bookmarked: bool
+    message: str
 
 
 class CreatePostImageRequest(BaseModel):

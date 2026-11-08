@@ -8,8 +8,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.errors import AppException
-from app.routers.auth import router as auth_router
 from app.routers.admin import router as admin_router
+from app.routers.auth import router as auth_router
 from app.routers.claims import router as claims_router
 from app.routers.master import router as master_router
 from app.routers.notifications import router as notifications_router

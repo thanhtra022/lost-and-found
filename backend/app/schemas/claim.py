@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Any
+
 from pydantic import BaseModel, ConfigDict
+
 from app.models.claim_request import ClaimStatus
 from app.schemas.auth import UserResponse
 from app.schemas.post import PostListItemResponse
