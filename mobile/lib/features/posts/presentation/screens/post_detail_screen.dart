@@ -458,6 +458,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Widget? _buildStickyBottomBar(PostModel post, bool isOwner) {
+    final currentUser = ref.watch(authNotifierProvider).user;
+    if (currentUser?.role == 'admin') {
+      return null;
+    }
+
     if (post.isResolved) {
       return Container(
         padding: const EdgeInsets.all(16),

@@ -327,14 +327,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       const Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
       if (!isAdmin) const Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
       const Tab(icon: Icon(Icons.bookmark_outline), text: 'Tin đã lưu'),
-      const Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
+      if (!isAdmin) const Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
     ];
 
     final tabViews = [
       _buildProfileInfoTab(user),
       if (!isAdmin) _buildMyPostsTab(),
       _buildMyBookmarksTab(),
-      _buildMyClaimsTab(),
+      if (!isAdmin) _buildMyClaimsTab(),
     ];
 
     return DefaultTabController(

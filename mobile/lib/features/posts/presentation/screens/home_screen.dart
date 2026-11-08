@@ -720,6 +720,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ],
               const SizedBox(height: 16),
               const Divider(),
+              if (user.role == 'admin') ...[
+                ListTile(
+                  leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.primary),
+                  title: const Text('Cổng Quản trị viên', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.primary),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/admin');
+                  },
+                ),
+              ],
               ListTile(
                 leading: const Icon(Icons.person_outline, color: AppColors.primary),
                 title: const Text('Hồ sơ', style: TextStyle(fontWeight: FontWeight.w600)),

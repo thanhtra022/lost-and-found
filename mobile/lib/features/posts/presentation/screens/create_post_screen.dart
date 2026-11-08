@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/widgets/image_upload_picker.dart';
+import '../../../auth/presentation/auth_notifier.dart';
 import '../../domain/post_model.dart';
 import '../posts_notifier.dart';
 
@@ -195,6 +196,71 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authNotifierProvider);
+    final user = authState.user;
+
+    if (!authState.isAuthenticated || user == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('Đăng tin mới')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.login_outlined, size: 64, color: AppColors.primary),
+                const SizedBox(height: 16),
+                const Text('Yêu cầu đăng nhập', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Vui lòng đăng nhập tài khoản Sinh viên để đăng tin báo mất hoặc nhặt được đồ.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => context.push('/auth'),
+                  child: const Text('Đăng nhập ngay'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (user.role == 'admin') {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('Đăng tin mới')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.admin_panel_settings, size: 64, color: Colors.orange),
+                const SizedBox(height: 16),
+                const Text('Không khả dụng cho Quản trị viên', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Chỉ tài khoản Sinh viên mới có quyền đăng tin báo mất / nhặt đồ.\nQuản trị viên thực hiện duyệt tin tại Cổng quản trị.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => context.go('/home'),
+                  child: const Text('Quay về trang chủ'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Đăng tin mới')),
