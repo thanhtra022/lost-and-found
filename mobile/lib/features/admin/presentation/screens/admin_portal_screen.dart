@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -374,7 +375,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
                       tooltip: 'Xóa',
-                      onPressed: () => _deleteCategory(id),
+                      onPressed: () => _deleteCategory(id, name),
                     ),
                   ],
                 ),
@@ -431,7 +432,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
                       tooltip: 'Xóa',
-                      onPressed: () => _deleteLocation(id),
+                      onPressed: () => _deleteLocation(id, name),
                     ),
                   ],
                 ),
@@ -543,18 +544,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
-  Future<void> _deleteCategory(int id) async {
+  Future<void> _deleteCategory(int id, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Xác nhận xóa'),
-        content: const Text('Bạn có chắc muốn xóa danh mục này không?'),
+        content: Text('Bạn có chắc muốn xóa danh mục "$name" không?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
+            child: const Text('Xóa', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -563,26 +564,49 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
 
     try {
       await ref.read(dioClientProvider).dio.delete('/admin/categories/$id');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã xóa danh mục "$name" thành công!'),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
       setState(() {});
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể xóa: $e')));
+        String msg = 'Không thể xóa danh mục: $e';
+        if (e is DioException) {
+          final serverMsg = e.response?.data?['error']?['message'];
+          if (serverMsg != null) {
+            msg = serverMsg.toString();
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
       }
     }
   }
 
-  Future<void> _deleteLocation(int id) async {
+  Future<void> _deleteLocation(int id, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Xác nhận xóa'),
-        content: const Text('Bạn có chắc muốn xóa địa điểm này không?'),
+        content: Text('Bạn có chắc muốn xóa địa điểm "$name" không?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
+            child: const Text('Xóa', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -591,10 +615,33 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
 
     try {
       await ref.read(dioClientProvider).dio.delete('/admin/locations/$id');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã xóa địa điểm "$name" thành công!'),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
       setState(() {});
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể xóa: $e')));
+        String msg = 'Không thể xóa địa điểm: $e';
+        if (e is DioException) {
+          final serverMsg = e.response?.data?['error']?['message'];
+          if (serverMsg != null) {
+            msg = serverMsg.toString();
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
       }
     }
   }

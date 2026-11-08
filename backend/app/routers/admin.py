@@ -450,7 +450,10 @@ def delete_category(
 
     post_count = db.scalar(select(func.count(Post.id)).where(Post.category_id == category_id)) or 0
     if post_count > 0:
-        raise BadRequestException(code="CATEGORY_IN_USE", message="Không thể xóa danh mục đang có bài viết liên kết")
+        raise BadRequestException(
+            code="CATEGORY_IN_USE",
+            message=f"Không thể xóa danh mục '{category.name}' vì đang có {post_count} bài viết liên kết",
+        )
 
     db.delete(category)
     db.commit()
@@ -510,7 +513,10 @@ def delete_location(
 
     post_count = db.scalar(select(func.count(Post.id)).where(Post.location_id == location_id)) or 0
     if post_count > 0:
-        raise BadRequestException(code="LOCATION_IN_USE", message="Không thể xóa địa điểm đang có bài viết liên kết")
+        raise BadRequestException(
+            code="LOCATION_IN_USE",
+            message=f"Không thể xóa địa điểm '{location.name}' vì đang có {post_count} bài viết liên kết",
+        )
 
     db.delete(location)
     db.commit()
