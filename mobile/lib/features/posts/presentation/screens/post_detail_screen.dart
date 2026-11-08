@@ -552,7 +552,58 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     } else {
       // Người xem khác
       if (post.isFound) {
-        // Tin Nhặt được: Nút gửi yêu cầu nhận đồ (Claim)
+        // Tin Nhặt được: Nút gửi yêu cầu nhận đồ (Claim) hoặc hiển thị trạng thái đã gửi
+        if (post.hasClaimed) {
+          final isAccepted = post.myClaimStatus == 'accepted';
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, -2),
+                ),
+              ],
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              decoration: BoxDecoration(
+                color: isAccepted ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isAccepted ? AppColors.success.withOpacity(0.5) : const Color(0xFFFDE68A),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    isAccepted ? Icons.check_circle : Icons.hourglass_top_rounded,
+                    color: isAccepted ? AppColors.success : const Color(0xFFD97706),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      isAccepted
+                          ? 'Yêu cầu nhận đồ đã được chấp nhận'
+                          : 'Đã gửi yêu cầu nhận lại đồ (Đang chờ duyệt)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: isAccepted ? AppColors.success : const Color(0xFFB45309),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -566,7 +617,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             ],
           ),
           child: ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               if (currentUser == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -580,7 +631,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 );
                 return;
               }
-              context.push('/claim/new/${post.id}');
+              final result = await context.push('/claim/new/${post.id}');
+              if (result == true || mounted) {
+                ref.invalidate(postDetailProvider(post.id));
+              }
             },
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),

@@ -101,6 +101,8 @@ class PostModel {
   final String? secretDetails;
   final bool isOwner;
   final bool isBookmarked;
+  final bool hasClaimed;
+  final String? myClaimStatus;
   final String? rejectReason;
 
   const PostModel({
@@ -123,6 +125,8 @@ class PostModel {
     this.secretDetails,
     this.isOwner = false,
     this.isBookmarked = false,
+    this.hasClaimed = false,
+    this.myClaimStatus,
     this.rejectReason,
   });
 
@@ -154,12 +158,16 @@ class PostModel {
       secretDetails: json['secret_details'] as String?,
       isOwner: json['is_owner'] as bool? ?? false,
       isBookmarked: json['is_bookmarked'] as bool? ?? false,
+      hasClaimed: json['has_claimed'] as bool? ?? false,
+      myClaimStatus: json['my_claim_status'] as String?,
       rejectReason: json['reject_reason'] as String?,
     );
   }
 
   PostModel copyWith({
     bool? isBookmarked,
+    bool? hasClaimed,
+    String? myClaimStatus,
   }) {
     return PostModel(
       id: id,
@@ -181,6 +189,8 @@ class PostModel {
       secretDetails: secretDetails,
       isOwner: isOwner,
       isBookmarked: isBookmarked ?? this.isBookmarked,
+      hasClaimed: hasClaimed ?? this.hasClaimed,
+      myClaimStatus: myClaimStatus ?? this.myClaimStatus,
       rejectReason: rejectReason,
     );
   }

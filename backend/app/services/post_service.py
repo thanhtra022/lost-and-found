@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import ConflictException, ForbiddenException, NotFoundException
 from app.models.category import Category
+from app.models.claim_request import ClaimRequest, ClaimStatus
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.post_bookmark import PostBookmark
@@ -153,6 +154,8 @@ class PostService:
         visible_secret_details = post.secret_details if (is_owner or is_admin) else None
 
         is_bookmarked = False
+        has_claimed = False
+        my_claim_status = None
         if current_user is not None:
             bookmark_exists = db.scalar(
                 select(PostBookmark.id).where(
@@ -161,6 +164,17 @@ class PostService:
                 )
             )
             is_bookmarked = bookmark_exists is not None
+
+            existing_claim = db.scalar(
+                select(ClaimRequest).where(
+                    ClaimRequest.post_id == post.id,
+                    ClaimRequest.claimant_id == current_user.id,
+                    ClaimRequest.status.in_([ClaimStatus.PENDING, ClaimStatus.ACCEPTED]),
+                )
+            )
+            if existing_claim:
+                has_claimed = True
+                my_claim_status = existing_claim.status.value
 
         detail = PostDetailResponse(
             id=post.id,
@@ -182,6 +196,8 @@ class PostService:
             secret_details=visible_secret_details,
             is_owner=is_owner,
             is_bookmarked=is_bookmarked,
+            has_claimed=has_claimed,
+            my_claim_status=my_claim_status,
             reject_reason=post.reject_reason if (is_owner or is_admin) else None,
         )
 

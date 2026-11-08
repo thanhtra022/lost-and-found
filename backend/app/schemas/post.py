@@ -49,6 +49,8 @@ class PostDetailResponse(PostListItemResponse):
     secret_details: str | None = None
     is_owner: bool = False
     is_bookmarked: bool = False
+    has_claimed: bool = False
+    my_claim_status: str | None = None
     reject_reason: str | None = None
 
 

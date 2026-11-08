@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/auth_notifier.dart';
+import '../../../posts/presentation/screens/post_detail_screen.dart';
 
 class CreateClaimScreen extends ConsumerStatefulWidget {
   final int postId;
@@ -45,7 +46,7 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
             backgroundColor: AppColors.success,
           ),
         );
-        context.pop();
+        context.pop(true);
       }
     } on DioException catch (e) {
       if (!mounted) return;
@@ -167,6 +168,55 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
                 ElevatedButton(
                   onPressed: () => context.go('/home'),
                   child: const Text('Quay về trang chủ'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final postDetail = ref.watch(postDetailProvider(widget.postId)).value;
+    if (postDetail != null && postDetail.hasClaimed) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Xác minh nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_circle_outline, size: 64, color: Color(0xFFD97706)),
+                const SizedBox(height: 16),
+                const Text(
+                  'Bạn đã gửi yêu cầu cho tin này',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Yêu cầu nhận lại đồ của bạn đang được cán bộ nhà trường đối chiếu và xét duyệt. Vui lòng không gửi yêu cầu lặp lại.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => context.pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
+                  child: const Text('Quay lại chi tiết tin', style: TextStyle(color: Colors.white)),
                 ),
               ],
             ),
