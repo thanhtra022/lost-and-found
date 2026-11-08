@@ -65,11 +65,13 @@ class PostAuthorModel {
   final int id;
   final String fullName;
   final String? avatarUrl;
+  final int reputationScore;
 
   const PostAuthorModel({
     required this.id,
     required this.fullName,
     this.avatarUrl,
+    this.reputationScore = 0,
   });
 
   factory PostAuthorModel.fromJson(Map<String, dynamic> json) {
@@ -77,6 +79,7 @@ class PostAuthorModel {
       id: json['id'] as int,
       fullName: json['full_name'] as String,
       avatarUrl: json['avatar_url'] as String?,
+      reputationScore: json['reputation_score'] as int? ?? 0,
     );
   }
 }

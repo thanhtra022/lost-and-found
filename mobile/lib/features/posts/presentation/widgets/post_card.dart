@@ -266,7 +266,7 @@ class PostCard extends ConsumerWidget {
                                   : null,
                             ),
                             const SizedBox(width: 6),
-                            Expanded(
+                            Flexible(
                               child: Text(
                                 post.author.fullName,
                                 maxLines: 1,
@@ -278,6 +278,32 @@ class PostCard extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                            if (post.author.reputationScore > 0) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFFDE68A)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.star_rounded, size: 12, color: Color(0xFFD97706)),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      '${post.author.reputationScore}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

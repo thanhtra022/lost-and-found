@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.post import PostStatus, PostType
 from app.schemas.master import CategoryResponse, LocationResponse
@@ -12,6 +12,12 @@ class PostAuthorResponse(BaseModel):
     id: int
     full_name: str
     avatar_url: str | None = None
+    reputation_score: int = 0
+
+    @field_validator("reputation_score", mode="before")
+    @classmethod
+    def set_reputation_score(cls, v: object) -> int:
+        return v if isinstance(v, int) else 0
 
 
 class PostImageResponse(BaseModel):

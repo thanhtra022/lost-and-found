@@ -411,14 +411,49 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  post.author.fullName,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        post.author.fullName,
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (post.author.reputationScore > 0) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFFFBEB),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: const Color(0xFFFDE68A)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.stars_rounded, size: 14, color: Color(0xFFD97706)),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              '${post.author.reputationScore} điểm uy tín',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFFB45309),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 const SizedBox(height: 2),
-                                const Text(
-                                  'Sinh viên Cao Thắng',
-                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                Text(
+                                  post.author.reputationScore >= 10
+                                      ? 'Người tốt việc tốt • Sinh viên Cao Thắng'
+                                      : 'Sinh viên Cao Thắng',
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
