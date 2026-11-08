@@ -1,0 +1,143 @@
+from typing import Annotated
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.errors import ForbiddenException, NotFoundException
+from app.deps import get_current_user, get_db, require_admin
+from app.models.claim_request import ClaimRequest, ClaimStatus
+from app.models.post import Post
+from app.models.user import User
+from app.schemas.claim import (
+    ClaimResponse,
+    CreateClaimRequest,
+    RejectClaimRequest,
+    ResolveClaimRequest,
+)
+from app.services.claim_service import ClaimService
+
+router = APIRouter(tags=["Claims"])
+
+
+@router.post("/claims", response_model=ClaimResponse)
+def create_claim(
+    req: CreateClaimRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    claim = ClaimService.create_claim(
+        db=db,
+        post_id=req.post_id,
+        claimant_id=current_user.id,
+        description=req.description,
+        evidence_images=req.evidence_images,
+    )
+    return ClaimResponse.model_validate(claim)
+
+
+@router.get("/claims/my-claims", response_model=list[ClaimResponse])
+def get_my_claims(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> list[ClaimResponse]:
+    stmt = (
+        select(ClaimRequest)
+        .options(
+            joinedload(ClaimRequest.post).joinedload(Post.images),
+            joinedload(ClaimRequest.post).joinedload(Post.category),
+            joinedload(ClaimRequest.post).joinedload(Post.location),
+            joinedload(ClaimRequest.post).joinedload(Post.author),
+        )
+        .where(ClaimRequest.claimant_id == current_user.id)
+        .order_by(ClaimRequest.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+    )
+    claims = db.scalars(stmt).unique().all()
+    return [ClaimResponse.model_validate(c) for c in claims]
+
+
+@router.get("/claims/{claim_id}", response_model=ClaimResponse)
+def get_claim_detail(
+    claim_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    claim = db.scalar(
+        select(ClaimRequest)
+        .options(
+            joinedload(ClaimRequest.claimant),
+            joinedload(ClaimRequest.post).joinedload(Post.images),
+        )
+        .where(ClaimRequest.id == claim_id)
+    )
+    if not claim:
+        raise NotFoundException(code="CLAIM_NOT_FOUND", message="Không tìm thấy yêu cầu nhận đồ")
+
+    # Quyền xem: Chỉ người gửi đơn, người đăng bài nhận đồ hoặc admin mới được xem
+    if current_user.role.value != "admin" and claim.claimant_id != current_user.id and claim.post.user_id != current_user.id:
+        raise ForbiddenException(code="FORBIDDEN_CLAIM_ACCESS", message="Bạn không có quyền xem đơn này")
+
+    return ClaimResponse.model_validate(claim)
+
+
+# ------------------ ADMIN CLAIMS ------------------
+
+@router.get("/admin/claims", response_model=list[ClaimResponse])
+def get_admin_claims(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    status: ClaimStatus | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> list[ClaimResponse]:
+    stmt = select(ClaimRequest).options(
+        joinedload(ClaimRequest.claimant),
+        joinedload(ClaimRequest.post).joinedload(Post.images),
+        joinedload(ClaimRequest.post).joinedload(Post.category),
+        joinedload(ClaimRequest.post).joinedload(Post.location),
+        joinedload(ClaimRequest.post).joinedload(Post.author),
+    )
+    if status:
+        stmt = stmt.where(ClaimRequest.status == status)
+
+    stmt = stmt.order_by(ClaimRequest.created_at.desc()).offset((page - 1) * limit).limit(limit)
+    claims = db.scalars(stmt).unique().all()
+    return [ClaimResponse.model_validate(c) for c in claims]
+
+
+@router.patch("/admin/claims/{claim_id}/resolve", response_model=ClaimResponse)
+def resolve_claim_handover(
+    claim_id: int,
+    req: ResolveClaimRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    resolved_claim = ClaimService.resolve_handover(
+        db=db,
+        claim_id=claim_id,
+        admin_id=_admin.id,
+        handover_proof_image=req.handover_proof_image,
+        admin_note=req.admin_note,
+    )
+    return ClaimResponse.model_validate(resolved_claim)
+
+
+@router.patch("/admin/claims/{claim_id}/reject", response_model=ClaimResponse)
+def reject_claim(
+    claim_id: int,
+    req: RejectClaimRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    claim = db.scalar(select(ClaimRequest).where(ClaimRequest.id == claim_id))
+    if not claim:
+        raise NotFoundException(code="CLAIM_NOT_FOUND", message="Không tìm thấy yêu cầu nhận đồ")
+
+    claim.status = ClaimStatus.REJECTED
+    claim.admin_note = req.admin_note
+    db.commit()
+    db.refresh(claim)
+    return ClaimResponse.model_validate(claim)
