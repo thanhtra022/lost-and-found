@@ -590,7 +590,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.lock_reset, color: AppColors.primary),
                   title: const Text('Đổi mật khẩu', style: TextStyle(fontWeight: FontWeight.w600)),
                   trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
                   onTap: _showChangePasswordDialog,
@@ -598,9 +597,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 if (user?.role == 'admin') ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.admin_panel_settings, color: AppColors.error),
                     title: const Text(
-                      'Cổng Quản trị viên (Admin Portal)',
+                      'Quản trị',
                       style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error),
                     ),
                     subtitle: const Text('Duyệt tin, đối chiếu trao trả & tài khoản', style: TextStyle(fontSize: 12)),
