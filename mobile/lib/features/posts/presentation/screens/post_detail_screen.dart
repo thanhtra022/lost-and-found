@@ -246,19 +246,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
                       // Thông tin chi tiết: Danh mục, Địa điểm, Thời gian xảy ra
                       _buildDetailRow(
-                        icon: Icons.category_outlined,
                         title: 'Danh mục',
                         value: post.category.name,
                       ),
                       const SizedBox(height: 12),
                       _buildDetailRow(
-                        icon: Icons.location_on_outlined,
                         title: 'Địa điểm',
                         value: post.location.name,
                       ),
                       const SizedBox(height: 12),
                       _buildDetailRow(
-                        icon: Icons.access_time,
                         title: 'Thời gian xảy ra',
                         value: DateFormat('HH:mm, dd/MM/yyyy').format(post.eventTime),
                       ),
@@ -266,7 +263,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       if (post.storageNote != null && post.storageNote!.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildDetailRow(
-                          icon: Icons.lock_clock_outlined,
                           title: 'Nơi cất giữ hiện tại',
                           value: post.storageNote!,
                         ),
@@ -389,23 +385,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Widget _buildDetailRow({
-    required IconData icon,
     required String title,
     required String value,
   }) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-          ],
-        ),
+        Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
       ],
     );
   }
