@@ -11,6 +11,7 @@ from app.core.errors import AppException
 from app.routers.auth import router as auth_router
 from app.routers.admin import router as admin_router
 from app.routers.master import router as master_router
+from app.routers.notifications import router as notifications_router
 from app.routers.posts import router as posts_router
 from app.routers.upload import router as upload_router
 from app.routers.users import router as users_router
@@ -129,4 +130,5 @@ app.include_router(users_router, prefix=settings.API_V1_PREFIX)
 app.include_router(master_router, prefix=settings.API_V1_PREFIX)
 app.include_router(posts_router, prefix=settings.API_V1_PREFIX)
 app.include_router(upload_router, prefix=settings.API_V1_PREFIX)
+app.include_router(notifications_router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin_router, prefix=settings.API_V1_PREFIX)

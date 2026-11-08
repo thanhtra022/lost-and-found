@@ -10,8 +10,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.claim_request import ClaimRequest
     from app.models.email_otp import EmailOtp
+    from app.models.notification import Notification
     from app.models.post import Post
+    from app.models.post_bookmark import PostBookmark
+    from app.models.post_comment import PostComment
+    from app.models.post_report import PostReport
     from app.models.refresh_token import RefreshToken
 
 
@@ -33,6 +38,7 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.STUDENT, nullable=False, index=True)
     department: Mapped[str | None] = mapped_column(String(100), nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reputation_score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
@@ -46,3 +52,18 @@ class User(Base):
         "RefreshToken", back_populates="user", cascade="all, delete-orphan"
     )
     email_otps: Mapped[list[EmailOtp]] = relationship("EmailOtp", back_populates="user", cascade="all, delete-orphan")
+    claims: Mapped[list[ClaimRequest]] = relationship(
+        "ClaimRequest", foreign_keys="ClaimRequest.claimant_id", back_populates="claimant", cascade="all, delete-orphan"
+    )
+    comments: Mapped[list[PostComment]] = relationship(
+        "PostComment", back_populates="user", cascade="all, delete-orphan"
+    )
+    bookmarks: Mapped[list[PostBookmark]] = relationship(
+        "PostBookmark", back_populates="user", cascade="all, delete-orphan"
+    )
+    notifications: Mapped[list[Notification]] = relationship(
+        "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
+    reports: Mapped[list[PostReport]] = relationship(
+        "PostReport", back_populates="reporter", cascade="all, delete-orphan"
+    )

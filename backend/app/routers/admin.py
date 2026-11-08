@@ -2,23 +2,25 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.deps import get_db, require_admin
-from app.models.post import Post, PostStatus
+from app.models.post import Post, PostStatus, PostType
 from app.models.user import User
 from app.schemas.post import (
     PaginatedPostsResponse,
     PostDetailResponse,
     PostListItemResponse,
 )
+from app.schemas.auth import UserResponse
+from app.services.notification_service import NotificationService
 
-router = APIRouter(prefix="/admin/posts", tags=["Admin"])
+router = APIRouter(prefix="/admin", tags=["Admin"])
 
 
-@router.get("/pending", response_model=PaginatedPostsResponse)
+@router.get("/posts/pending", response_model=PaginatedPostsResponse)
 def get_pending_posts(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
@@ -53,12 +55,62 @@ def get_pending_posts(
     )
 
 
+@router.get("/posts", response_model=PaginatedPostsResponse)
+def get_all_posts(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    status: PostStatus | None = Query(None),
+    type: PostType | None = Query(None),
+    q: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> PaginatedPostsResponse:
+    base_query = select(Post)
+    count_query = select(func.count(Post.id))
+
+    if status:
+        base_query = base_query.where(Post.status == status)
+        count_query = count_query.where(Post.status == status)
+    if type:
+        base_query = base_query.where(Post.type == type)
+        count_query = count_query.where(Post.type == type)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        cond = or_(Post.title.ilike(term), Post.description.ilike(term))
+        base_query = base_query.where(cond)
+        count_query = count_query.where(cond)
+
+    total = db.scalar(count_query) or 0
+
+    query = (
+        base_query.options(
+            joinedload(Post.category),
+            joinedload(Post.location),
+            joinedload(Post.author),
+            joinedload(Post.images),
+        )
+        .order_by(Post.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+    )
+
+    posts = db.scalars(query).unique().all()
+
+    return PaginatedPostsResponse(
+        items=[PostListItemResponse.model_validate(post) for post in posts],
+        page=page,
+        limit=limit,
+        total=total,
+    )
+
+
 class ReviewPostRequest(BaseModel):
     decision: Literal["approve", "reject"]
     reason: str | None = Field(default=None, max_length=500)
 
 
-@router.patch("/{post_id}/review", response_model=PostDetailResponse)
+@router.patch("/posts/{post_id}/review", response_model=PostDetailResponse)
+@router.patch("/posts/{post_id}/status", response_model=PostDetailResponse)
 def review_post(
     post_id: int,
     req: ReviewPostRequest,
@@ -97,10 +149,95 @@ def review_post(
             )
         post.status = PostStatus.REJECTED
         post.reject_reason = reason
+
+        # Gửi thông báo từ chối
+        NotificationService.create(
+            db,
+            user_id=post.user_id,
+            type="post_rejected",
+            title="Bài đăng bị từ chối",
+            body=f"Bài đăng '{post.title}' bị từ chối: {reason}",
+            data={"post_id": post.id},
+        )
     else:
         post.status = PostStatus.APPROVED
         post.reject_reason = None
 
+        # Gửi thông báo phê duyệt
+        NotificationService.create(
+            db,
+            user_id=post.user_id,
+            type="post_approved",
+            title="Bài đăng đã được duyệt",
+            body=f"Bài đăng '{post.title}' của bạn đã được quản trị viên phê duyệt.",
+            data={"post_id": post.id},
+        )
+
     db.commit()
     db.refresh(post)
     return PostDetailResponse.model_validate(post)
+
+
+@router.delete("/posts/{post_id}")
+def delete_post_as_admin(
+    post_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    post = db.scalar(select(Post).where(Post.id == post_id))
+    if not post:
+        raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+    db.delete(post)
+    db.commit()
+    return {"message": "Đã xóa bài viết thành công"}
+
+
+@router.get("/users", response_model=list[UserResponse])
+def get_users_list(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    q: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> list[UserResponse]:
+    query = select(User)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.where(
+            or_(
+                User.full_name.ilike(term),
+                User.email.ilike(term),
+                User.user_code.ilike(term),
+            )
+        )
+
+    users = (
+        db.scalars(
+            query.order_by(User.created_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+        )
+        .all()
+    )
+    return [UserResponse.model_validate(u) for u in users]
+
+
+@router.patch("/users/{user_id}/toggle-active", response_model=UserResponse)
+@router.patch("/users/{user_id}/status", response_model=UserResponse)
+def toggle_user_active(
+    user_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UserResponse:
+    user = db.scalar(select(User).where(User.id == user_id))
+    if not user:
+        raise NotFoundException(code="USER_NOT_FOUND", message="Không tìm thấy người dùng")
+
+    if user.id == _admin.id:
+        raise BadRequestException(code="CANNOT_BLOCK_SELF", message="Không thể tự khóa tài khoản của chính mình")
+
+    user.is_active = not user.is_active
+    db.commit()
+    db.refresh(user)
+    return UserResponse.model_validate(user)

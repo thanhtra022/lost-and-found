@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from unittest.mock import Mock
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -38,7 +39,7 @@ def test_register_does_not_send_email_otp(monkeypatch):
     send_otp.assert_not_called()
 
 
-def test_login_allows_unverified_email(monkeypatch):
+def test_login_requires_verified_email(monkeypatch):
     now = datetime.now(UTC)
     user = User(
         id=1,
@@ -54,19 +55,13 @@ def test_login_allows_unverified_email(monkeypatch):
     db = Mock()
     db.scalar.return_value = user
     monkeypatch.setattr("app.services.auth_service.verify_password", lambda password, hashed: True)
-    monkeypatch.setattr("app.services.auth_service.create_access_token", lambda **kwargs: "access-token")
-    monkeypatch.setattr(
-        "app.services.auth_service.create_refresh_token",
-        lambda **kwargs: ("refresh-token", "token-id", now),
-    )
 
-    tokens = AuthService.login(
-        db,
-        UserLoginRequest(email="student@caothang.edu.vn", password="Password123!"),
-    )
-
-    assert tokens.user.is_verified is False
-    assert tokens.access_token == "access-token"
+    with pytest.raises(Exception) as excinfo:
+        AuthService.login(
+            db,
+            UserLoginRequest(email="student@caothang.edu.vn", password="Password123!"),
+        )
+    assert "EMAIL_NOT_VERIFIED" in str(excinfo.value) or "chưa được xác thực" in str(excinfo.value)
 
 
 def test_register_invalid_email_domain():
