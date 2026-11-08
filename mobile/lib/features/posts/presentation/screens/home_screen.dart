@@ -21,6 +21,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   late TabController _tabController;
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _showSuggestions = false;
+
+  final List<String> _suggestedKeywords = [
+    'Thẻ sinh viên',
+    'Ví tiền',
+    'Chìa khóa xe',
+    'Tai nghe',
+    'Tòa A',
+    'Thư viện',
+    'Căn tin',
+  ];
 
   @override
   void initState() {
@@ -32,6 +44,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         final type = _tabController.index == 0 ? 'lost' : 'found';
         ref.read(postsNotifierProvider.notifier).setType(type);
       }
+    });
+
+    _searchFocusNode.addListener(() {
+      setState(() {
+        _showSuggestions = _searchFocusNode.hasFocus;
+      });
     });
 
     // Infinite scroll: SPEC §10 (extentAfter < 200)
@@ -47,6 +65,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _tabController.dispose();
     _scrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -93,6 +112,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: TextField(
                   controller: _searchController,
+                  focusNode: _searchFocusNode,
                   onChanged: (val) {
                     ref.read(postsNotifierProvider.notifier).onSearchChanged(val);
                   },
@@ -124,7 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 indicatorColor: Colors.white,
                 indicatorWeight: 3,
                 labelColor: Colors.white,
-                unselectedLabelColor: Colors.white.withOpacity(0.7),
+                unselectedLabelColor: Colors.white.withValues(alpha: 0.7),
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 tabs: const [
                   Tab(text: 'TIN BÁO MẤT'),
@@ -144,82 +164,420 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
-      body: Column(
+      body: Stack(
         children: [
-          // Filter Chips (Danh mục & Địa điểm)
-          _buildFilterChips(state),
+          Column(
+            children: [
+              // Thanh Lọc Kết Hợp Siêu Gọn (Chỉ 1 dòng)
+              _buildCompactFilterBar(state),
 
-          // Main Feed Area
+              // Danh sách bài viết
+              Expanded(
+                child: _buildFeedContent(state),
+              ),
+            ],
+          ),
+
+          // Gợi ý tìm kiếm (Auto-Suggest Overlay)
+          if (_showSuggestions)
+            _buildSearchSuggestionsOverlay(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactFilterBar(PostsState state) {
+    final selectedCat = state.categories.where((c) => c.id == state.selectedCategoryId).firstOrNull;
+    final selectedLoc = state.locations.where((l) => l.id == state.selectedLocationId).firstOrNull;
+    final hasActiveFilter = selectedCat != null || selectedLoc != null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+      ),
+      child: Row(
+        children: [
+          // Nút Mở BottomSheet Lọc Chi Tiết
+          InkWell(
+            onTap: () => _showFilterBottomSheet(state),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: hasActiveFilter ? AppColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: hasActiveFilter ? AppColors.primary : const Color(0xFFCBD5E1),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.tune,
+                    size: 16,
+                    color: hasActiveFilter ? AppColors.primary : const Color(0xFF475569),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Bộ lọc',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: hasActiveFilter ? AppColors.primary : const Color(0xFF334155),
+                    ),
+                  ),
+                  if (hasActiveFilter) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${(selectedCat != null ? 1 : 0) + (selectedLoc != null ? 1 : 0)}',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Dải Chip Lọc Nhanh (Scroll Ngang)
           Expanded(
-            child: _buildFeedContent(state),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  // Quick Chip: Danh mục
+                  ActionChip(
+                    avatar: Icon(
+                      selectedCat != null ? Icons.check : Icons.category_outlined,
+                      size: 14,
+                      color: selectedCat != null ? Colors.white : AppColors.primary,
+                    ),
+                    label: Text(
+                      selectedCat != null ? selectedCat.name : 'Danh mục',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: selectedCat != null ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                    backgroundColor: selectedCat != null ? AppColors.primary : const Color(0xFFF8FAFC),
+                    side: BorderSide(color: selectedCat != null ? AppColors.primary : const Color(0xFFE2E8F0)),
+                    onPressed: () => _showCategoryPicker(state),
+                  ),
+                  const SizedBox(width: 6),
+
+                  // Quick Chip: Địa điểm
+                  ActionChip(
+                    avatar: Icon(
+                      selectedLoc != null ? Icons.check : Icons.location_on_outlined,
+                      size: 14,
+                      color: selectedLoc != null ? Colors.white : AppColors.secondary,
+                    ),
+                    label: Text(
+                      selectedLoc != null ? selectedLoc.name : 'Địa điểm',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: selectedLoc != null ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                    backgroundColor: selectedLoc != null ? AppColors.secondary : const Color(0xFFF8FAFC),
+                    side: BorderSide(color: selectedLoc != null ? AppColors.secondary : const Color(0xFFE2E8F0)),
+                    onPressed: () => _showLocationPicker(state),
+                  ),
+
+                  if (hasActiveFilter) ...[
+                    const SizedBox(width: 6),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => ref.read(postsNotifierProvider.notifier).clearFilters(),
+                      child: const Text('Xóa lọc', style: TextStyle(color: AppColors.error, fontSize: 12)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterChips(PostsState state) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      color: Colors.white,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          // Nút Xóa lọc nếu đang có filter
-          if (state.selectedCategoryId != null || state.selectedLocationId != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ActionChip(
-                avatar: const Icon(Icons.close, size: 14, color: AppColors.error),
-                label: const Text('Xóa lọc', style: TextStyle(color: AppColors.error, fontSize: 12)),
-                backgroundColor: AppColors.error.withOpacity(0.08),
-                onPressed: () {
-                  ref.read(postsNotifierProvider.notifier).clearFilters();
-                },
+  Widget _buildSearchSuggestionsOverlay() {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Material(
+        elevation: 6,
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Từ khóa gợi ý tìm kiếm nhanh',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      _searchFocusNode.unfocus();
+                      setState(() => _showSuggestions = false);
+                    },
+                    child: const Text(
+                      'Đóng',
+                      style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _suggestedKeywords.map((keyword) {
+                  return InkWell(
+                    onTap: () {
+                      _searchController.text = keyword;
+                      ref.read(postsNotifierProvider.notifier).onSearchChanged(keyword);
+                      _searchFocusNode.unfocus();
+                      setState(() => _showSuggestions = false);
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.history, size: 14, color: Color(0xFF64748B)),
+                          const SizedBox(width: 4),
+                          Text(
+                            keyword,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCategoryPicker(PostsState state) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Chọn Danh mục món đồ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Tất cả'),
+                    selected: state.selectedCategoryId == null,
+                    onSelected: (_) {
+                      ref.read(postsNotifierProvider.notifier).setCategory(null);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                  ...state.categories.map((c) => ChoiceChip(
+                        label: Text(c.name),
+                        selected: state.selectedCategoryId == c.id,
+                        selectedColor: AppColors.primary,
+                        labelStyle: TextStyle(color: state.selectedCategoryId == c.id ? Colors.white : Colors.black87),
+                        onSelected: (_) {
+                          ref.read(postsNotifierProvider.notifier).setCategory(c.id);
+                          Navigator.pop(ctx);
+                        },
+                      )),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showLocationPicker(PostsState state) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Chọn Địa điểm / Tòa nhà', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Tất cả'),
+                    selected: state.selectedLocationId == null,
+                    onSelected: (_) {
+                      ref.read(postsNotifierProvider.notifier).setLocation(null);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                  ...state.locations.map((l) => ChoiceChip(
+                        label: Text(l.name),
+                        selected: state.selectedLocationId == l.id,
+                        selectedColor: AppColors.secondary,
+                        labelStyle: TextStyle(color: state.selectedLocationId == l.id ? Colors.white : Colors.black87),
+                        onSelected: (_) {
+                          ref.read(postsNotifierProvider.notifier).setLocation(l.id);
+                          Navigator.pop(ctx);
+                        },
+                      )),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showFilterBottomSheet(PostsState state) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          int? tempCatId = state.selectedCategoryId;
+          int? tempLocId = state.selectedLocationId;
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Bộ lọc kết hợp', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        TextButton(
+                          onPressed: () {
+                            ref.read(postsNotifierProvider.notifier).clearFilters();
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text('Đặt lại', style: TextStyle(color: AppColors.error)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Danh mục đồ vật', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Tất cả'),
+                          selected: tempCatId == null,
+                          onSelected: (_) => setSheetState(() => tempCatId = null),
+                        ),
+                        ...state.categories.map((c) => ChoiceChip(
+                              label: Text(c.name),
+                              selected: tempCatId == c.id,
+                              selectedColor: AppColors.primary,
+                              labelStyle: TextStyle(color: tempCatId == c.id ? Colors.white : Colors.black87),
+                              onSelected: (_) => setSheetState(() => tempCatId = c.id),
+                            )),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('Địa điểm tòa nhà', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Tất cả'),
+                          selected: tempLocId == null,
+                          onSelected: (_) => setSheetState(() => tempLocId = null),
+                        ),
+                        ...state.locations.map((l) => ChoiceChip(
+                              label: Text(l.name),
+                              selected: tempLocId == l.id,
+                              selectedColor: AppColors.secondary,
+                              labelStyle: TextStyle(color: tempLocId == l.id ? Colors.white : Colors.black87),
+                              onSelected: (_) => setSheetState(() => tempLocId = l.id),
+                            )),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          ref.read(postsNotifierProvider.notifier).setCategory(tempCatId);
+                          ref.read(postsNotifierProvider.notifier).setLocation(tempLocId);
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text(
+                          'Áp dụng bộ lọc',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-
-          // Chips Danh mục
-          ...state.categories.map((cat) {
-            final isSelected = state.selectedCategoryId == cat.id;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: FilterChip(
-                selected: isSelected,
-                label: Text(cat.name, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppColors.textPrimary)),
-                selectedColor: AppColors.primary,
-                backgroundColor: Colors.grey.shade100,
-                checkmarkColor: Colors.white,
-                onSelected: (_) {
-                  ref.read(postsNotifierProvider.notifier).setCategory(cat.id);
-                },
-              ),
-            );
-          }),
-
-          const VerticalDivider(width: 16, indent: 8, endIndent: 8),
-
-          // Chips Địa điểm
-          ...state.locations.map((loc) {
-            final isSelected = state.selectedLocationId == loc.id;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: FilterChip(
-                selected: isSelected,
-                avatar: Icon(Icons.location_on, size: 14, color: isSelected ? Colors.white : AppColors.textSecondary),
-                label: Text(loc.name, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppColors.textPrimary)),
-                selectedColor: AppColors.secondary,
-                backgroundColor: Colors.grey.shade100,
-                checkmarkColor: Colors.white,
-                onSelected: (_) {
-                  ref.read(postsNotifierProvider.notifier).setLocation(loc.id);
-                },
-              ),
-            );
-          }),
-        ],
+          );
+        },
       ),
     );
   }
