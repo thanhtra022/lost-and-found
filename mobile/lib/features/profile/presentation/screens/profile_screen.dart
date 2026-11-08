@@ -321,9 +321,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider).user;
+    final isAdmin = user?.role == 'admin';
+
+    final tabs = [
+      const Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
+      if (!isAdmin) const Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
+      const Tab(icon: Icon(Icons.bookmark_outline), text: 'Tin đã lưu'),
+      const Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
+    ];
+
+    final tabViews = [
+      _buildProfileInfoTab(user),
+      if (!isAdmin) _buildMyPostsTab(),
+      _buildMyBookmarksTab(),
+      _buildMyClaimsTab(),
+    ];
 
     return DefaultTabController(
-      length: 4,
+      length: tabs.length,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
@@ -341,29 +356,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onPressed: _showLogoutConfirmDialog,
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             labelColor: AppColors.primary,
-            unselectedLabelColor: Color(0xFF64748B),
+            unselectedLabelColor: const Color(0xFF64748B),
             indicatorColor: AppColors.primary,
             indicatorWeight: 3,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            tabs: [
-              Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
-              Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
-              Tab(icon: Icon(Icons.bookmark_outline), text: 'Tin đã lưu'),
-              Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
-            ],
+            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            tabs: tabs,
           ),
         ),
         body: TabBarView(
-          children: [
-            _buildProfileInfoTab(user),
-            _buildMyPostsTab(),
-            _buildMyBookmarksTab(),
-            _buildMyClaimsTab(),
-          ],
+          children: tabViews,
         ),
       ),
     );

@@ -156,15 +156,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/post/new'),
-        backgroundColor: AppColors.secondary,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Đăng tin',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
+      floatingActionButton: authState.user?.role == 'admin'
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => context.go('/post/new'),
+              backgroundColor: AppColors.secondary,
+              icon: const Icon(Icons.add, color: Colors.white),
+              label: const Text(
+                'Đăng tin',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
       body: Stack(
         children: [
           Column(
