@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/department_helper.dart';
 import '../auth_notifier.dart';
 import '../auth_state.dart';
 
@@ -29,7 +30,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   final _registerFullNameController = TextEditingController();
   final _registerPhoneController = TextEditingController();
   final _registerUserCodeController = TextEditingController();
-  final _registerDepartmentController = TextEditingController();
+  String? _selectedDepartment;
   bool _obscureRegisterPassword = true;
 
   @override
@@ -48,7 +49,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     _registerFullNameController.dispose();
     _registerPhoneController.dispose();
     _registerUserCodeController.dispose();
-    _registerDepartmentController.dispose();
     super.dispose();
   }
 
@@ -110,7 +110,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           fullName: _registerFullNameController.text.trim(),
           phone: _registerPhoneController.text.trim(),
           userCode: _registerUserCodeController.text.trim(),
-          department: _registerDepartmentController.text.trim(),
+          department: _selectedDepartment?.trim() ?? '',
         );
 
     if (success && mounted) {
@@ -401,13 +401,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             ),
           ),
           _buildField(
-            label: 'Khoa / Lớp',
-            child: TextFormField(
-              controller: _registerDepartmentController,
+            label: 'Khoa trực thuộc',
+            child: DropdownButtonFormField<String>(
+              initialValue: _selectedDepartment,
+              isExpanded: true,
               decoration: const InputDecoration(
-                hintText: 'Ví dụ: Công nghệ Thông tin',
+                hintText: 'Chọn khoa trực thuộc',
                 prefixIcon: Icon(Icons.apartment_outlined),
               ),
+              items: DepartmentHelper.departments.map((dept) {
+                return DropdownMenuItem<String>(
+                  value: dept,
+                  child: Text(dept, style: const TextStyle(fontSize: 14)),
+                );
+              }).toList(),
+              onChanged: (val) {
+                setState(() => _selectedDepartment = val);
+              },
             ),
           ),
           const SizedBox(height: 8),

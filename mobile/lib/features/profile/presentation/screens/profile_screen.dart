@@ -549,7 +549,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 12),
                   _buildEditableItem(
-                    label: 'Khoa / Lớp',
+                    label: 'Khoa / Đơn vị',
                     controller: _deptController,
                     enabled: _isEditing,
                   ),
