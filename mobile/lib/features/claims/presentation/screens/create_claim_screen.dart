@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,10 +47,41 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
         );
         context.pop();
       }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      String errorMsg = 'Lỗi gửi yêu cầu';
+      final status = e.response?.statusCode;
+      final serverMsg = e.response?.data?['error']?['message'] ?? e.response?.data?['detail'];
+
+      if (status == 401) {
+        errorMsg = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: AppColors.error,
+            action: SnackBarAction(
+              label: 'Đăng nhập',
+              textColor: Colors.white,
+              onPressed: () => context.push('/auth'),
+            ),
+          ),
+        );
+        return;
+      } else if (status == 409) {
+        errorMsg = 'Bạn đã gửi yêu cầu nhận lại món đồ này rồi. Vui lòng chờ phản hồi từ nhà trường.';
+      } else if (serverMsg != null && serverMsg.toString().isNotEmpty) {
+        errorMsg = serverMsg.toString();
+      } else {
+        errorMsg = 'Lỗi máy chủ (${status ?? 'kết nối'}). Vui lòng thử lại sau.';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMsg), backgroundColor: AppColors.error),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi gửi yêu cầu: $e'), backgroundColor: AppColors.error),
+          SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -59,6 +91,90 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authNotifierProvider);
+    final user = authState.user;
+
+    if (!authState.isAuthenticated || user == null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Xác minh nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.lock_person_outlined, size: 64, color: AppColors.primary),
+                const SizedBox(height: 16),
+                const Text('Yêu cầu đăng nhập', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Vui lòng đăng nhập tài khoản sinh viên/cán bộ trường để gửi minh chứng nhận lại đồ vật.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => context.push('/auth'),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: const Text('Đăng nhập ngay', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (user.role == 'admin') {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Xác minh nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.admin_panel_settings_outlined, size: 64, color: Colors.orange),
+                const SizedBox(height: 16),
+                const Text('Không khả dụng cho Quản trị viên', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tài khoản Quản trị viên thực hiện đối chiếu và duyệt trao trả đồ tại Cổng quản trị, không cần gửi đơn nhận đồ.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => context.go('/home'),
+                  child: const Text('Quay về trang chủ'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -66,6 +182,10 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
         backgroundColor: Colors.white,
         foregroundColor: AppColors.primary,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -113,7 +233,7 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
                 ),
                 child: _submitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text('Gửi yêu cầu nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    : const Text('Gửi yêu cầu nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
               ),
             ],
           ),

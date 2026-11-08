@@ -567,6 +567,19 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           ),
           child: ElevatedButton(
             onPressed: () {
+              if (currentUser == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('Vui lòng đăng nhập để gửi yêu cầu nhận lại đồ'),
+                    action: SnackBarAction(
+                      label: 'Đăng nhập',
+                      textColor: Colors.amber,
+                      onPressed: () => context.push('/auth'),
+                    ),
+                  ),
+                );
+                return;
+              }
               context.push('/claim/new/${post.id}');
             },
             style: ElevatedButton.styleFrom(
