@@ -1069,8 +1069,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       children: [
         Row(
           children: [
-            const Icon(Icons.chat_bubble_outline, size: 20, color: AppColors.primary),
-            const SizedBox(width: 8),
             Text(
               'Bình luận (${_comments.length})',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
