@@ -31,10 +31,14 @@ class ClaimService:
             raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
 
         if post.status != PostStatus.APPROVED:
-            raise BadRequestException(code="POST_NOT_AVAILABLE", message="Bài viết không ở trạng thái tiếp nhận yêu cầu")
+            raise BadRequestException(
+                code="POST_NOT_AVAILABLE", message="Bài viết không ở trạng thái tiếp nhận yêu cầu"
+            )
 
         if post.user_id == claimant_id:
-            raise BadRequestException(code="CANNOT_CLAIM_OWN_POST", message="Bạn không thể nhận lại đồ do chính mình đăng")
+            raise BadRequestException(
+                code="CANNOT_CLAIM_OWN_POST", message="Bạn không thể nhận lại đồ do chính mình đăng"
+            )
 
         existing = db.scalar(
             select(ClaimRequest).where(
@@ -89,7 +93,9 @@ class ClaimService:
             raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết tương ứng")
 
         if post.status == PostStatus.RESOLVED:
-            raise ConflictException(code="POST_ALREADY_RESOLVED", message="Món đồ này đã được trao trả cho người khác rồi")
+            raise ConflictException(
+                code="POST_ALREADY_RESOLVED", message="Món đồ này đã được trao trả cho người khác rồi"
+            )
 
         # 1. Chấp thuận claim này + sinh mã handover
         handover_code = ClaimService.generate_handover_code()
@@ -142,4 +148,3 @@ class ClaimService:
         db.commit()
         db.refresh(claim)
         return claim
-

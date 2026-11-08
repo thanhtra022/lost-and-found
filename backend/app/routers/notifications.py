@@ -18,12 +18,15 @@ def get_unread_count(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> UnreadCountResponse:
-    count = db.scalar(
-        select(func.count(Notification.id)).where(
-            Notification.user_id == current_user.id,
-            Notification.is_read.is_(False),
+    count = (
+        db.scalar(
+            select(func.count(Notification.id)).where(
+                Notification.user_id == current_user.id,
+                Notification.is_read.is_(False),
+            )
         )
-    ) or 0
+        or 0
+    )
     return UnreadCountResponse(count=count)
 
 
@@ -78,4 +81,3 @@ def mark_as_read(
     db.commit()
     db.refresh(notif)
     return NotificationResponse.model_validate(notif)
-

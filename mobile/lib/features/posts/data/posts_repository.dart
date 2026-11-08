@@ -222,4 +222,63 @@ final response = await dioClient.dio.get(
       return Result.failure(AppError.client(e.toString()));
     }
   }
+
+  Future<Result<PostModel>> closePost(int id) async {
+    try {
+      final res = await dioClient.dio.patch('/posts/$id/close');
+      return Result.success(PostModel.fromJson(res.data as Map<String, dynamic>));
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<String>> reportPost(int id, String reason, String? detail) async {
+    try {
+      final res = await dioClient.dio.post(
+        '/posts/$id/report',
+        data: {'reason': reason, 'detail': detail},
+      );
+      return Result.success(res.data['message'] as String? ?? 'Đã gửi báo cáo');
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<List<CommentModel>>> getComments(int postId) async {
+    try {
+      final res = await dioClient.dio.get('/posts/$postId/comments');
+      final items = res.data as List<dynamic>;
+      return Result.success(items.map((i) => CommentModel.fromJson(i as Map<String, dynamic>)).toList());
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<CommentModel>> createComment(int postId, String content) async {
+    try {
+      final res = await dioClient.dio.post('/posts/$postId/comments', data: {'content': content});
+      return Result.success(CommentModel.fromJson(res.data as Map<String, dynamic>));
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
+  Future<Result<bool>> deleteComment(int postId, int commentId) async {
+    try {
+      await dioClient.dio.delete('/posts/$postId/comments/$commentId');
+      return Result.success(true);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
 }

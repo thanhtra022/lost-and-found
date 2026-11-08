@@ -27,4 +27,3 @@ class NotificationService:
         db.commit()
         db.refresh(notif)
         return notif
-

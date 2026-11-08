@@ -51,6 +51,7 @@ async def get_current_user(
 
     return user
 
+
 async def require_valid_student(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> User:
@@ -67,6 +68,7 @@ async def require_valid_student(
         )
 
     return current_user
+
 
 async def get_optional_current_user(
     token: Annotated[str | None, Depends(oauth2_scheme_optional)],

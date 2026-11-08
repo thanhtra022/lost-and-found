@@ -10,3 +10,4 @@ class DepartmentHelper {
     'Khác / Cán bộ Giảng viên',
   ];
 }
+

@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.post import PostStatus, PostType
+from app.models.post_report import ReportReason
 from app.schemas.master import CategoryResponse, LocationResponse
 
 
@@ -101,3 +102,23 @@ class UpdatePostRequest(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=20)
     secret_details: str | None = None
     images: list[CreatePostImageRequest] | None = Field(default=None, max_length=4)
+
+
+class ReportPostRequest(BaseModel):
+    reason: ReportReason
+    detail: str | None = None
+
+
+class CreateCommentRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=500)
+
+
+class CommentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    post_id: int
+    user_id: int
+    content: str
+    created_at: datetime
+    user: PostAuthorResponse

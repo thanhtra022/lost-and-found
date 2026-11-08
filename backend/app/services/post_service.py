@@ -1,21 +1,32 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.errors import ConflictException, ForbiddenException, NotFoundException
+from app.core.errors import (
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+)
 from app.models.category import Category
 from app.models.claim_request import ClaimRequest, ClaimStatus
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.post_bookmark import PostBookmark
+from app.models.post_comment import PostComment
 from app.models.post_image import PostImage
+from app.models.post_report import PostReport, ReportStatus
 from app.models.user import User, UserRole
 from app.schemas.post import (
+    CommentResponse,
+    CreateCommentRequest,
     CreatePostRequest,
     PaginatedPostsResponse,
     PostDetailResponse,
     PostListItemResponse,
+    ReportPostRequest,
     UpdatePostRequest,
 )
+from app.services.notification_service import NotificationService
 
 
 class PostService:
@@ -396,3 +407,148 @@ class PostService:
         db.delete(post)
         db.commit()
         return {"message": "Đã xóa bài viết thành công"}
+
+    @staticmethod
+    def close_post(db: Session, post_id: int, current_user: User) -> PostDetailResponse:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+        if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền đóng bài viết này")
+
+        if post.status == PostStatus.RESOLVED:
+            raise ConflictException(
+                code="CANNOT_CLOSE_RESOLVED_POST",
+                message="Không thể đóng bài viết đã hoàn tất trao trả",
+            )
+
+        post.status = PostStatus.CLOSED
+
+        # Chuyển mọi claim pending của bài này sang cancelled
+        pending_claims = db.scalars(
+            select(ClaimRequest).where(
+                ClaimRequest.post_id == post.id,
+                ClaimRequest.status == ClaimStatus.PENDING,
+            )
+        ).all()
+        for c in pending_claims:
+            c.status = ClaimStatus.CANCELLED
+            c.admin_note = "Bài viết đã được chủ tin đóng lại"
+
+        db.commit()
+
+        query = (
+            select(Post)
+            .options(
+                joinedload(Post.category),
+                joinedload(Post.location),
+                joinedload(Post.author),
+                joinedload(Post.images),
+            )
+            .where(Post.id == post.id)
+        )
+        updated_post = db.scalars(query).unique().one()
+        return PostDetailResponse.model_validate(updated_post).model_copy(
+            update={
+                "is_owner": True,
+                "secret_details": updated_post.secret_details,
+            }
+        )
+
+    @staticmethod
+    def report_post(db: Session, post_id: int, req: ReportPostRequest, current_user: User) -> dict[str, str]:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+        if post.user_id == current_user.id:
+            raise BadRequestException(
+                code="CANNOT_REPORT_OWN_POST", message="Bạn không thể tự báo cáo bài viết của chính mình"
+            )
+
+        existing = db.scalar(
+            select(PostReport.id).where(
+                PostReport.post_id == post_id,
+                PostReport.user_id == current_user.id,
+            )
+        )
+        if existing:
+            raise ConflictException(code="REPORT_ALREADY_EXISTS", message="Bạn đã gửi báo cáo cho bài viết này rồi")
+
+        report = PostReport(
+            post_id=post_id,
+            user_id=current_user.id,
+            reason=req.reason,
+            detail=req.detail.strip() if req.detail else None,
+            status=ReportStatus.OPEN,
+        )
+        db.add(report)
+
+        post.report_count = (post.report_count or 0) + 1
+        # SPEC §5: bài viết bị >= 3 report tự động ẩn về pending
+        if post.report_count >= 3 and post.status == PostStatus.APPROVED:
+            post.status = PostStatus.PENDING
+            post.reject_reason = "Bài viết bị tạm ẩn do nhận nhiều báo cáo vi phạm từ người dùng"
+
+        db.commit()
+        return {"message": "Đã gửi báo cáo vi phạm thành công. Cảm ơn đóng góp của bạn!"}
+
+    @staticmethod
+    def get_comments(db: Session, post_id: int, page: int = 1, limit: int = 50) -> list[CommentResponse]:
+        query = (
+            select(PostComment)
+            .options(joinedload(PostComment.user))
+            .where(PostComment.post_id == post_id)
+            .order_by(PostComment.created_at.asc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+        )
+        comments = db.scalars(query).all()
+        return [CommentResponse.model_validate(c) for c in comments]
+
+    @staticmethod
+    def create_comment(db: Session, post_id: int, req: CreateCommentRequest, current_user: User) -> CommentResponse:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+        if post.status not in (PostStatus.APPROVED, PostStatus.RESOLVED):
+            raise BadRequestException(
+                code="POST_NOT_COMMENTABLE", message="Chỉ có thể bình luận trên bài viết công khai"
+            )
+
+        comment = PostComment(
+            post_id=post_id,
+            user_id=current_user.id,
+            content=req.content.strip(),
+        )
+        db.add(comment)
+        db.commit()
+        db.refresh(comment)
+
+        # Notify post owner if commenter is not post owner
+        if current_user.id != post.user_id:
+            NotificationService.create(
+                db,
+                user_id=post.user_id,
+                type="comment_added",
+                title="Bình luận mới trên bài viết",
+                body=f"{current_user.full_name} đã bình luận: '{comment.content[:50]}...'",
+                data={"post_id": post.id, "comment_id": comment.id},
+            )
+
+        return CommentResponse.model_validate(comment)
+
+    @staticmethod
+    def delete_comment(db: Session, comment_id: int, current_user: User) -> dict[str, str]:
+        comment = db.scalar(select(PostComment).where(PostComment.id == comment_id))
+        if not comment:
+            raise NotFoundException(code="COMMENT_NOT_FOUND", message="Không tìm thấy bình luận")
+
+        if comment.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền xóa bình luận này")
+
+        db.delete(comment)
+        db.commit()
+        return {"message": "Đã xóa bình luận thành công"}

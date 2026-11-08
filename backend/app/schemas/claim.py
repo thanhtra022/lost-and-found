@@ -42,4 +42,3 @@ class ClaimResponse(BaseModel):
 
     claimant: UserResponse | None = None
     post: PostListItemResponse | None = None
-

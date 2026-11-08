@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
 
@@ -232,3 +232,129 @@ def test_delete_post_service_unit():
     post.status = PostStatus.APPROVED
     res_admin = PostService.delete_post(db=db, post_id=77, current_user=admin)
     assert "thành công" in res_admin["message"]
+
+
+def test_close_post_service_unit():
+    from unittest.mock import Mock
+
+    import pytest
+
+    from app.core.errors import ConflictException, ForbiddenException
+    from app.models.category import Category
+    from app.models.location import Location
+    from app.models.post import Post, PostStatus, PostType
+    from app.models.user import User, UserRole
+    from app.services.post_service import PostService
+
+    db = Mock()
+    now = datetime.now(UTC)
+    owner = User(id=10, email="owner@caothang.edu.vn", role=UserRole.STUDENT, full_name="A")
+    other = User(id=99, email="other@caothang.edu.vn", role=UserRole.STUDENT, full_name="B")
+    cat = Category(id=1, name="Ví", icon="wallet", created_at=now)
+    loc = Location(id=2, name="Tòa A", created_at=now)
+    post = Post(
+        id=77,
+        user_id=10,
+        type=PostType.LOST,
+        title="Tiêu đề",
+        description="Mô tả",
+        status=PostStatus.APPROVED,
+        category=cat,
+        location=loc,
+        author=owner,
+        images=[],
+        event_time=now,
+        created_at=now,
+        updated_at=now,
+    )
+    db.scalar.return_value = post
+
+    # 1. Non-owner cannot close
+    with pytest.raises(ForbiddenException):
+        PostService.close_post(db=db, post_id=77, current_user=other)
+
+    # 2. Cannot close resolved post
+    post.status = PostStatus.RESOLVED
+    with pytest.raises(ConflictException):
+        PostService.close_post(db=db, post_id=77, current_user=owner)
+
+    # 3. Owner can close approved post
+    post.status = PostStatus.APPROVED
+    claim_mock = Mock()
+    claim_mock.all.return_value = []
+    post_mock = Mock()
+    post_mock.unique.return_value.one.return_value = post
+    db.scalars.side_effect = [claim_mock, post_mock]
+
+    PostService.close_post(db=db, post_id=77, current_user=owner)
+    assert post.status == PostStatus.CLOSED
+
+
+def test_report_post_service_unit():
+    from unittest.mock import Mock
+
+    import pytest
+
+    from app.core.errors import BadRequestException
+    from app.models.post import Post, PostStatus
+    from app.models.post_report import ReportReason
+    from app.models.user import User
+    from app.schemas.post import ReportPostRequest
+    from app.services.post_service import PostService
+
+    db = Mock()
+    owner = User(id=10, email="owner@caothang.edu.vn")
+    other = User(id=99, email="other@caothang.edu.vn")
+    post = Post(id=77, user_id=10, status=PostStatus.APPROVED, report_count=0)
+
+    # 1. Cannot report own post
+    db.scalar.return_value = post
+    with pytest.raises(BadRequestException):
+        PostService.report_post(
+            db=db,
+            post_id=77,
+            req=ReportPostRequest(reason=ReportReason.SPAM),
+            current_user=owner,
+        )
+
+    # 2. Report by other user increments report_count
+    db.scalar.side_effect = [post, None]
+    res = PostService.report_post(
+        db=db,
+        post_id=77,
+        req=ReportPostRequest(reason=ReportReason.SPAM, detail="Spam link"),
+        current_user=other,
+    )
+    assert post.report_count == 1
+    assert "thành công" in res["message"]
+
+
+def test_comments_service_unit():
+    from unittest.mock import Mock
+
+    from app.models.post import Post, PostStatus
+    from app.models.user import User
+    from app.schemas.post import CreateCommentRequest
+    from app.services.post_service import PostService
+
+    db = Mock()
+    now = datetime.now(UTC)
+    user = User(id=20, email="commenter@caothang.edu.vn", full_name="Commenter")
+    post = Post(id=77, user_id=10, status=PostStatus.APPROVED, title="Bài viết")
+    db.scalar.return_value = post
+
+    def refresh_comment(c):
+        c.id = 1
+        c.user = user
+        c.created_at = now
+
+    db.refresh.side_effect = refresh_comment
+
+    res = PostService.create_comment(
+        db=db,
+        post_id=77,
+        req=CreateCommentRequest(content="Món đồ này đẹp quá"),
+        current_user=user,
+    )
+    assert res.content == "Món đồ này đẹp quá"
+    assert res.user.full_name == "Commenter"

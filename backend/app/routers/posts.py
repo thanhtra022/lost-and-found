@@ -13,9 +13,12 @@ from app.models.post import PostType
 from app.models.user import User
 from app.schemas.post import (
     BookmarkToggleResponse,
+    CommentResponse,
+    CreateCommentRequest,
     CreatePostRequest,
     PaginatedPostsResponse,
     PostDetailResponse,
+    ReportPostRequest,
     UpdatePostRequest,
 )
 from app.services.post_service import PostService
@@ -143,6 +146,55 @@ def delete_post(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
     return PostService.delete_post(db=db, post_id=id, current_user=current_user)
+
+
+@router.patch("/{id}/close", response_model=PostDetailResponse)
+def close_post(
+    id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PostDetailResponse:
+    return PostService.close_post(db=db, post_id=id, current_user=current_user)
+
+
+@router.post("/{id}/report")
+def report_post(
+    id: int,
+    req: ReportPostRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return PostService.report_post(db=db, post_id=id, req=req, current_user=current_user)
+
+
+@router.get("/{id}/comments", response_model=list[CommentResponse])
+def get_post_comments(
+    id: int,
+    db: Annotated[Session, Depends(get_db)],
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=100),
+) -> list[CommentResponse]:
+    return PostService.get_comments(db=db, post_id=id, page=page, limit=limit)
+
+
+@router.post("/{id}/comments", response_model=CommentResponse, status_code=status.HTTP_201_CREATED)
+def create_post_comment(
+    id: int,
+    req: CreateCommentRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> CommentResponse:
+    return PostService.create_comment(db=db, post_id=id, req=req, current_user=current_user)
+
+
+@router.delete("/{id}/comments/{comment_id}")
+def delete_post_comment(
+    id: int,
+    comment_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return PostService.delete_comment(db=db, comment_id=comment_id, current_user=current_user)
 
 
 @router.post("/{id}/bookmark", response_model=BookmarkToggleResponse)

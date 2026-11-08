@@ -78,13 +78,18 @@ def get_claim_detail(
         raise NotFoundException(code="CLAIM_NOT_FOUND", message="Không tìm thấy yêu cầu nhận đồ")
 
     # Quyền xem: Chỉ người gửi đơn, người đăng bài nhận đồ hoặc admin mới được xem
-    if current_user.role.value != "admin" and claim.claimant_id != current_user.id and claim.post.user_id != current_user.id:
+    if (
+        current_user.role.value != "admin"
+        and claim.claimant_id != current_user.id
+        and claim.post.user_id != current_user.id
+    ):
         raise ForbiddenException(code="FORBIDDEN_CLAIM_ACCESS", message="Bạn không có quyền xem đơn này")
 
     return ClaimResponse.model_validate(claim)
 
 
 # ------------------ ADMIN CLAIMS ------------------
+
 
 @router.get("/admin/claims", response_model=list[ClaimResponse])
 def get_admin_claims(
@@ -142,4 +147,3 @@ def reject_claim(
     db.commit()
     db.refresh(claim)
     return ClaimResponse.model_validate(claim)
-

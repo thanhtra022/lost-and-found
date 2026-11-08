@@ -34,6 +34,233 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   bool? _isBookmarked;
   bool _isTogglingBookmark = false;
 
+  List<CommentModel> _comments = [];
+  bool _loadingComments = false;
+  final _commentController = TextEditingController();
+  bool _submittingComment = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadComments(widget.postId);
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadComments(int postId) async {
+    setState(() => _loadingComments = true);
+    final res = await ref.read(postsRepositoryProvider).getComments(postId);
+    if (!mounted) return;
+    res.when(
+      success: (data) => setState(() {
+        _comments = data;
+        _loadingComments = false;
+      }),
+      failure: (_) => setState(() => _loadingComments = false),
+    );
+  }
+
+  Future<void> _sendComment(int postId) async {
+    final text = _commentController.text.trim();
+    if (text.isEmpty || _submittingComment) return;
+
+    final currentUser = ref.read(authNotifierProvider).user;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Vui lòng đăng nhập để gửi bình luận'),
+          action: SnackBarAction(label: 'Đăng nhập', onPressed: () => context.push('/auth')),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submittingComment = true);
+    final res = await ref.read(postsRepositoryProvider).createComment(postId, text);
+    if (!mounted) return;
+    setState(() => _submittingComment = false);
+
+    res.when(
+      success: (newComment) {
+        _commentController.clear();
+        setState(() {
+          _comments.add(newComment);
+        });
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi gửi bình luận: ${err.message}'), backgroundColor: AppColors.error),
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteComment(int postId, int commentId) async {
+    final res = await ref.read(postsRepositoryProvider).deleteComment(postId, commentId);
+    if (!mounted) return;
+    res.when(
+      success: (_) {
+        setState(() {
+          _comments.removeWhere((c) => c.id == commentId);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã xóa bình luận'), backgroundColor: AppColors.success),
+        );
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xóa bình luận: ${err.message}'), backgroundColor: AppColors.error),
+        );
+      },
+    );
+  }
+
+  void _confirmClosePost(PostModel post) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đóng bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Bạn có chắc chắn muốn đóng tin này? Sau khi đóng, bài viết sẽ không nhận thêm yêu cầu nhận đồ nữa.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final res = await ref.read(postsRepositoryProvider).closePost(post.id);
+              if (!mounted) return;
+              res.when(
+                success: (_) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Đã đóng tin thành công'), backgroundColor: AppColors.success),
+                  );
+                  ref.invalidate(postDetailProvider(post.id));
+                },
+                failure: (err) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Lỗi đóng tin: ${err.message}'), backgroundColor: AppColors.error),
+                  );
+                },
+              );
+            },
+            child: const Text('Xác nhận đóng', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showReportDialog(PostModel post) {
+    final currentUser = ref.read(authNotifierProvider).user;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Vui lòng đăng nhập để báo cáo vi phạm'),
+          action: SnackBarAction(label: 'Đăng nhập', onPressed: () => context.push('/auth')),
+        ),
+      );
+      return;
+    }
+
+    String selectedReason = 'spam';
+    final detailController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Báo cáo bài viết vi phạm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Chọn lý do báo cáo:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const SizedBox(height: 8),
+                RadioListTile<String>(
+                  value: 'spam',
+                  groupValue: selectedReason,
+                  title: const Text('Nội dung rác, quảng cáo (Spam)', style: TextStyle(fontSize: 13)),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                ),
+                RadioListTile<String>(
+                  value: 'scam',
+                  groupValue: selectedReason,
+                  title: const Text('Lừa đảo, gian lận thông tin (Scam)', style: TextStyle(fontSize: 13)),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                ),
+                RadioListTile<String>(
+                  value: 'sensitive',
+                  groupValue: selectedReason,
+                  title: const Text('Nội dung phản cảm, nhạy cảm', style: TextStyle(fontSize: 13)),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                ),
+                RadioListTile<String>(
+                  value: 'other',
+                  groupValue: selectedReason,
+                  title: const Text('Lý do khác...', style: TextStyle(fontSize: 13)),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: detailController,
+                  decoration: const InputDecoration(
+                    hintText: 'Mô tả chi tiết vi phạm (không bắt buộc)...',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                  maxLines: 2,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final res = await ref.read(postsRepositoryProvider).reportPost(
+                      post.id,
+                      selectedReason,
+                      detailController.text.trim().isNotEmpty ? detailController.text.trim() : null,
+                    );
+                if (!mounted) return;
+                res.when(
+                  success: (msg) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+                    );
+                  },
+                  failure: (err) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Lỗi: ${err.message}'), backgroundColor: AppColors.error),
+                    );
+                  },
+                );
+              },
+              child: const Text('Gửi báo cáo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _toggleBookmark(PostModel post) async {
     final currentUser = ref.read(authNotifierProvider).user;
     if (currentUser == null) {
@@ -203,6 +430,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
+              if (isOwner && !post.isResolved)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.white),
+                  tooltip: 'Xóa bài viết',
+                  onPressed: () => _confirmDeletePost(post),
+                ),
+              if (!isOwner)
+                IconButton(
+                  icon: const Icon(Icons.flag_outlined, color: Colors.white),
+                  tooltip: 'Báo cáo bài viết',
+                  onPressed: () => _showReportDialog(post),
+                ),
               IconButton(
                 icon: _isTogglingBookmark
                     ? const SizedBox(
@@ -341,6 +580,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                               ),
                             ),
+                          if (post.isClosed) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF64748B),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'ĐÃ ĐÓNG',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -529,6 +786,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             ),
                         ],
                       ),
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 16),
+
+                      // Phần Bình luận
+                      _buildCommentsSection(post, currentUser),
                       const SizedBox(height: 40),
                     ],
                   ),
@@ -561,27 +824,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       return null;
     }
 
-    if (post.isResolved) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        color: Colors.grey.shade100,
-        child: const Center(
-          child: Text(
-            'Món đồ này đã được trao trả thành công',
-            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary),
-          ),
-        ),
-      );
-    }
-
-    if (post.status == 'resolved') {
+    if (post.isResolved || post.status == 'resolved') {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: Colors.black.withOpacity(0.08),
               blurRadius: 8,
               offset: const Offset(0, -2),
             ),
@@ -597,6 +847,36 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           child: const Center(
             child: Text(
               'MÓN ĐỒ ĐÃ ĐƯỢC TRAO TRẢ',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (post.isClosed) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Center(
+            child: Text(
+              'BÀI VIẾT ĐÃ ĐÓNG',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
             ),
           ),
@@ -621,13 +901,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                label: const Text('Xóa tin', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.lock_outline, color: Color(0xFF64748B)),
+                label: const Text('Đóng tin', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.error),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                onPressed: () => _confirmDeletePost(post),
+                onPressed: () => _confirmClosePost(post),
               ),
             ),
             const SizedBox(width: 12),
@@ -781,5 +1061,199 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         );
       }
     }
+  }
+
+  Widget _buildCommentsSection(PostModel post, dynamic currentUser) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.chat_bubble_outline, size: 20, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Text(
+              'Bình luận (${_comments.length})',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            if (_loadingComments) ...[
+              const SizedBox(width: 8),
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Khung nhập bình luận
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentController,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'Thêm bình luận hoặc manh mối...',
+                    hintStyle: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: _submittingComment
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      )
+                    : const Icon(Icons.send_rounded, color: AppColors.primary, size: 20),
+                tooltip: 'Gửi bình luận',
+                onPressed: _submittingComment ? null : () => _sendComment(post.id),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Danh sách bình luận
+        if (_comments.isEmpty && !_loadingComments)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            alignment: Alignment.center,
+            child: const Text(
+              'Chưa có bình luận nào. Hãy để lại lời nhắn hoặc manh mối nhé!',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _comments.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final comment = _comments[index];
+              final canDelete = currentUser != null &&
+                  (currentUser.id == comment.userId || currentUser.role == 'admin');
+
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.primary.withOpacity(0.12),
+                      backgroundImage: comment.user.avatarUrl != null
+                          ? CachedNetworkImageProvider(comment.user.avatarUrl!)
+                          : null,
+                      child: comment.user.avatarUrl == null
+                          ? Text(
+                              comment.user.fullName.isNotEmpty
+                                  ? comment.user.fullName[0].toUpperCase()
+                                  : 'U',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  comment.user.fullName,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (comment.user.reputationScore > 0) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.stars_rounded, size: 11, color: Color(0xFFD97706)),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${comment.user.reputationScore}',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const Spacer(),
+                              Text(
+                                DateFormat('HH:mm dd/MM').format(comment.createdAt),
+                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              ),
+                              if (canDelete) ...[
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => _deleteComment(post.id, comment.id),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2.0),
+                                    child: Icon(Icons.delete_outline, size: 15, color: Colors.grey),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            comment.content,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
   }
 }

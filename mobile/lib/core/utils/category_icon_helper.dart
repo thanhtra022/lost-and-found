@@ -76,3 +76,4 @@ class CategoryIconHelper {
     return _labelMap[key.trim().toLowerCase()] ?? key;
   }
 }
+
