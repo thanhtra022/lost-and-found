@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../auth/presentation/auth_notifier.dart';
@@ -174,43 +175,261 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         final data = snapshot.data?.data;
         final items = (data?['items'] as List<dynamic>?) ?? [];
         if (items.isEmpty) {
-          return const Center(child: Text('Hiện không có bài viết nào chờ duyệt'));
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle_outline, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                const SizedBox(height: 12),
+                const Text(
+                  'Tất cả bài viết đã được kiểm duyệt!',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Hiện không có bài viết nào đang chờ duyệt',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          );
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            final postId = item['id'];
-            final title = item['title'] ?? 'Tin không tiêu đề';
-            final desc = item['description'] ?? '';
+            final postId = item['id'] as int;
+            final isLost = item['type'] == 'lost';
+            final title = (item['title'] as String?) ?? 'Tin không tiêu đề';
+            final desc = (item['description'] as String?) ?? '';
+            final category = item['category'] as Map<String, dynamic>?;
+            final categoryName = (category?['name'] as String?) ?? 'Chưa phân loại';
+            final categoryIcon = category?['icon'] as String?;
+            final location = item['location'] as Map<String, dynamic>?;
+            final locationName = (location?['name'] as String?) ?? 'Chưa rõ vị trí';
+            final author = item['author'] as Map<String, dynamic>?;
+            final authorName = (author?['full_name'] as String?) ?? 'Người dùng';
+            final images = (item['images'] as List<dynamic>?) ?? [];
+            final firstImage = images.isNotEmpty ? (images[0]['url'] as String?) : null;
+            final contactPhone = (item['contact_phone'] as String?)?.trim();
+            final createdAtStr = item['created_at'] as String?;
+
+            String formattedTime = '';
+            if (createdAtStr != null) {
+              try {
+                final dt = DateTime.parse(createdAtStr).toLocal();
+                formattedTime = DateFormat('dd/MM HH:mm').format(dt);
+              } catch (_) {}
+            }
 
             return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              margin: const EdgeInsets.only(bottom: 14),
+              elevation: 1.5,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 6),
-                    Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 12),
+                    // Header: Type badge + Category + Time
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isLost
+                                ? AppColors.lost.withValues(alpha: 0.12)
+                                : AppColors.found.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isLost ? 'MẤT ĐỒ' : 'NHẶT ĐƯỢC',
+                            style: TextStyle(
+                              color: isLost ? AppColors.lost : AppColors.found,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(CategoryIconHelper.getIcon(categoryIcon), size: 14, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Text(
+                          categoryName,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                        ),
+                        const Spacer(),
+                        if (formattedTime.isNotEmpty)
+                          Text(
+                            formattedTime,
+                            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Main Content: Thumbnail + Info
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Image Thumbnail with count badge
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                width: 84,
+                                height: 84,
+                                color: const Color(0xFFF1F5F9),
+                                child: (firstImage != null && firstImage.isNotEmpty)
+                                    ? CachedNetworkImage(
+                                        imageUrl: firstImage,
+                                        width: 84,
+                                        height: 84,
+                                        fit: BoxFit.cover,
+                                        placeholder: (_, __) => const Center(
+                                          child: SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          ),
+                                        ),
+                                        errorWidget: (_, __, ___) => const Icon(
+                                          Icons.broken_image_outlined,
+                                          color: Color(0xFF94A3B8),
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.image_not_supported_outlined,
+                                        color: Color(0xFF94A3B8),
+                                        size: 32,
+                                      ),
+                              ),
+                            ),
+                            if (images.length > 1)
+                              Positioned(
+                                bottom: 4,
+                                right: 4,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    '+${images.length - 1}',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Post info
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                desc,
+                                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  const Icon(Icons.person_outline, size: 14, color: AppColors.primary),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      authorName,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (contactPhone != null && contactPhone.isNotEmpty) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.phone_outlined, size: 13, color: AppColors.textMuted),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      contactPhone,
+                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on_outlined, size: 14, color: AppColors.secondary),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      locationName,
+                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+
+                    // Actions Row
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => context.push('/post/$postId'),
+                          icon: const Icon(Icons.visibility_outlined, size: 16),
+                          label: const Text('Xem chi tiết', style: TextStyle(fontSize: 13)),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                        const Spacer(),
                         OutlinedButton(
-                          onPressed: () => _reviewPost(postId, 'reject'),
-                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                          child: const Text('Từ chối'),
+                          onPressed: () => _showRejectDialog(postId, title),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
-                          onPressed: () => _reviewPost(postId, 'approve'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-                          child: const Text('Phê duyệt'),
+                          onPressed: () => _confirmApprove(postId, title),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.success,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('Phê duyệt', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
                         ),
                       ],
                     ),
@@ -365,18 +584,25 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
-  Future<void> _reviewPost(int postId, String decision) async {
+  Future<void> _reviewPost(int postId, String decision, [String? reason]) async {
     try {
       await ref.read(dioClientProvider).dio.patch(
         '/admin/posts/$postId/review',
         data: {
           'decision': decision,
-          'reason': decision == 'reject' ? 'Không phù hợp quy định trường' : null,
+          'reason': decision == 'reject'
+              ? (reason?.trim().isNotEmpty == true ? reason!.trim() : 'Không phù hợp quy định trường')
+              : null,
         },
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Đã xử lý bài viết #$postId thành công')),
+          SnackBar(
+            content: Text(decision == 'approve'
+                ? 'Đã phê duyệt bài viết #$postId thành công'
+                : 'Đã từ chối bài viết #$postId'),
+            backgroundColor: decision == 'approve' ? AppColors.success : AppColors.error,
+          ),
         );
         setState(() {});
       }
@@ -387,6 +613,133 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         );
       }
     }
+  }
+
+  void _confirmApprove(int postId, String title) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận phê duyệt', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('Bạn có chắc chắn muốn phê duyệt bài viết "$title" để hiển thị công khai lên bảng tin?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _reviewPost(postId, 'approve');
+            },
+            child: const Text('Phê duyệt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRejectDialog(int postId, String title) {
+    final reasonController = TextEditingController();
+    final quickReasons = [
+      'Ảnh mờ / không phải ảnh thực tế',
+      'Thiếu thông tin nhận diện',
+      'Vi phạm quy định / Spam',
+      'Thông tin sai lệch',
+    ];
+    String selectedReason = quickReasons.first;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Từ chối duyệt bài viết', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Bài viết: "$title"', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const SizedBox(height: 12),
+                const Text('Lý do từ chối:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...quickReasons.map((r) {
+                      final isSelected = selectedReason == r;
+                      return ChoiceChip(
+                        label: Text(
+                          r,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? Colors.white : AppColors.textPrimary,
+                          ),
+                        ),
+                        selected: isSelected,
+                        selectedColor: AppColors.error,
+                        checkmarkColor: Colors.white,
+                        onSelected: (selected) {
+                          if (selected) setDialogState(() => selectedReason = r);
+                        },
+                      );
+                    }),
+                    ChoiceChip(
+                      label: Text(
+                        'Lý do khác...',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: selectedReason == 'khac' ? FontWeight.bold : FontWeight.normal,
+                          color: selectedReason == 'khac' ? Colors.white : AppColors.textPrimary,
+                        ),
+                      ),
+                      selected: selectedReason == 'khac',
+                      selectedColor: AppColors.error,
+                      checkmarkColor: Colors.white,
+                      onSelected: (selected) {
+                        if (selected) setDialogState(() => selectedReason = 'khac');
+                      },
+                    ),
+                  ],
+                ),
+                if (selectedReason == 'khac')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: TextField(
+                      controller: reasonController,
+                      decoration: const InputDecoration(
+                        hintText: 'Nhập lý do cụ thể gửi tới người đăng...',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      maxLines: 2,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              onPressed: () {
+                final reason = selectedReason == 'khac'
+                    ? (reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : 'Không phù hợp quy định')
+                    : selectedReason;
+                Navigator.pop(ctx);
+                _reviewPost(postId, 'reject', reason);
+              },
+              child: const Text('Xác nhận từ chối', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _resolveClaim(int claimId) async {
