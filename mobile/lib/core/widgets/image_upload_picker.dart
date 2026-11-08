@@ -20,6 +20,8 @@ class ImageUploadPicker extends ConsumerStatefulWidget {
   final List<UploadedImageData> initialImages;
   final ValueChanged<List<UploadedImageData>> onImagesChanged;
   final ValueChanged<bool>? onUploadStateChanged;
+  final bool showHeader;
+  final String? title;
 
   const ImageUploadPicker({
     super.key,
@@ -27,6 +29,8 @@ class ImageUploadPicker extends ConsumerStatefulWidget {
     this.initialImages = const [],
     required this.onImagesChanged,
     this.onUploadStateChanged,
+    this.showHeader = false,
+    this.title,
   });
 
   @override
@@ -189,20 +193,22 @@ class _ImageUploadPickerState extends ConsumerState<ImageUploadPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Hình ảnh minh chứng / vật phẩm',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-            Text(
-              '${_uploadedImages.length}/${widget.maxImages}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        if (widget.showHeader) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                widget.title ?? 'Hình ảnh minh chứng / vật phẩm',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              Text(
+                '${_uploadedImages.length}/${widget.maxImages}',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         if (_isUploading) ...[
           LinearProgressIndicator(
             value: _uploadProgress == 0 ? null : _uploadProgress,
