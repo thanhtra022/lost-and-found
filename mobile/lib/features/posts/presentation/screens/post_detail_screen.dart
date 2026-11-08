@@ -99,6 +99,69 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
+  void _confirmDeletePost(PostModel post) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận xóa bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('Bạn có chắc chắn muốn xóa bài viết "${post.title}"?\n\nHành động này không thể hoàn tác.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _deletePost(post.id);
+            },
+            child: const Text('Xóa bài', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deletePost(int postId) async {
+    try {
+      final res = await ref.read(postsRepositoryProvider).deletePost(postId);
+      if (!mounted) return;
+      res.when(
+        success: (_) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Đã xóa bài viết thành công'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+          if (context.canPop()) {
+            context.pop(true);
+          } else {
+            context.go('/home');
+          }
+        },
+        failure: (err) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Lỗi khi xóa bài: ${err.message}'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final postAsync = ref.watch(postDetailProvider(widget.postId));
@@ -558,13 +621,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.close),
-                label: const Text('Đóng tin'),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Chức năng đóng tin - Code sau')),
-                  );
-                },
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                label: const Text('Xóa tin', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.error),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () => _confirmDeletePost(post),
               ),
             ),
             const SizedBox(width: 12),

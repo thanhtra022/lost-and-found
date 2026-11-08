@@ -211,4 +211,15 @@ final response = await dioClient.dio.get(
       return Result.failure(AppError.client(e.toString()));
     }
   }
+
+  Future<Result<bool>> deletePost(int id) async {
+    try {
+      await dioClient.dio.delete('/posts/$id');
+      return Result.success(true);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
 }

@@ -377,3 +377,22 @@ class PostService:
                 "secret_details": updated_post.secret_details,
             }
         )
+
+    @staticmethod
+    def delete_post(db: Session, post_id: int, current_user: User) -> dict[str, str]:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+        if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền xóa bài viết này")
+
+        if post.status == PostStatus.RESOLVED:
+            raise ConflictException(
+                code="CANNOT_DELETE_RESOLVED_POST",
+                message="Không thể xóa bài viết đã hoàn tất trao trả",
+            )
+
+        db.delete(post)
+        db.commit()
+        return {"message": "Đã xóa bài viết thành công"}

@@ -193,3 +193,42 @@ def test_update_post_service_unit():
     assert post.title == "Tiêu đề mới cập nhật"
     assert post.status == PostStatus.PENDING
     assert res.is_owner is True
+
+
+def test_delete_post_service_unit():
+    from unittest.mock import Mock
+
+    import pytest
+
+    from app.core.errors import ConflictException, ForbiddenException
+    from app.models.post import Post, PostStatus
+    from app.models.user import User, UserRole
+    from app.services.post_service import PostService
+
+    db = Mock()
+    owner = User(id=10, email="owner@caothang.edu.vn", role=UserRole.STUDENT)
+    other = User(id=99, email="other@caothang.edu.vn", role=UserRole.STUDENT)
+    admin = User(id=1, email="admin@caothang.edu.vn", role=UserRole.ADMIN)
+
+    post = Post(id=77, user_id=10, status=PostStatus.APPROVED)
+    db.scalar.return_value = post
+
+    # 1. Non-owner cannot delete
+    with pytest.raises(ForbiddenException):
+        PostService.delete_post(db=db, post_id=77, current_user=other)
+
+    # 2. Cannot delete resolved post
+    post.status = PostStatus.RESOLVED
+    with pytest.raises(ConflictException):
+        PostService.delete_post(db=db, post_id=77, current_user=owner)
+
+    # 3. Owner can delete non-resolved post
+    post.status = PostStatus.APPROVED
+    res = PostService.delete_post(db=db, post_id=77, current_user=owner)
+    assert "thành công" in res["message"]
+    db.delete.assert_called_with(post)
+
+    # 4. Admin can also delete
+    post.status = PostStatus.APPROVED
+    res_admin = PostService.delete_post(db=db, post_id=77, current_user=admin)
+    assert "thành công" in res_admin["message"]

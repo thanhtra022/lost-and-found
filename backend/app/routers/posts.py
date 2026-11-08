@@ -136,6 +136,15 @@ def update_post(
     )
 
 
+@router.delete("/{id}")
+def delete_post(
+    id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return PostService.delete_post(db=db, post_id=id, current_user=current_user)
+
+
 @router.post("/{id}/bookmark", response_model=BookmarkToggleResponse)
 def toggle_bookmark(
     id: int,
