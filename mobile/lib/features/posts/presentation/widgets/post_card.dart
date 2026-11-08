@@ -1,18 +1,25 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/post_model.dart';
+import '../posts_notifier.dart';
 
-class PostCard extends StatelessWidget {
+class PostCard extends ConsumerWidget {
   final PostModel post;
   final VoidCallback? onTap;
+  final void Function(int categoryId)? onCategoryTap;
+  final void Function(int locationId)? onLocationTap;
 
   const PostCard({
     super.key,
     required this.post,
     this.onTap,
+    this.onCategoryTap,
+    this.onLocationTap,
   });
 
   String _formatTime(DateTime dateTime) {
@@ -31,9 +38,47 @@ class PostCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isLost = post.isLost;
     final firstImageUrl = post.images.isNotEmpty ? post.images.first.url : null;
+
+    void handleCategoryTap() {
+      if (onCategoryTap != null) {
+        onCategoryTap!(post.category.id);
+        return;
+      }
+      ref.read(postsNotifierProvider.notifier).setCategory(post.category.id);
+      final currentPath = GoRouterState.of(context).uri.toString();
+      if (!currentPath.startsWith('/home') && currentPath != '/') {
+        context.go('/home');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đang lọc theo danh mục: ${post.category.name}'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+
+    void handleLocationTap() {
+      if (onLocationTap != null) {
+        onLocationTap!(post.location.id);
+        return;
+      }
+      ref.read(postsNotifierProvider.notifier).setLocation(post.location.id);
+      final currentPath = GoRouterState.of(context).uri.toString();
+      if (!currentPath.startsWith('/home') && currentPath != '/') {
+        context.go('/home');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đang lọc theo địa điểm: ${post.location.name}'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -176,14 +221,16 @@ class PostCard extends StatelessWidget {
                       _buildInfoChip(
                         icon: Icons.category_outlined,
                         label: post.category.name,
-                        color: AppColors.primary.withOpacity(0.08),
+                        color: AppColors.primary.withValues(alpha: 0.08),
                         textColor: AppColors.primary,
+                        onTap: handleCategoryTap,
                       ),
                       _buildInfoChip(
                         icon: Icons.location_on_outlined,
                         label: post.location.name,
                         color: Colors.grey.shade100,
                         textColor: Colors.grey.shade800,
+                        onTap: handleLocationTap,
                       ),
                     ],
                   ),
@@ -257,27 +304,37 @@ class PostCard extends StatelessWidget {
     required String label,
     required Color color,
     required Color textColor,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: textColor),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: textColor,
-            ),
+        splashColor: textColor.withValues(alpha: 0.15),
+        highlightColor: textColor.withValues(alpha: 0.08),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(6),
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: textColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
