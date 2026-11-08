@@ -18,6 +18,7 @@ class AdminPortalScreen extends ConsumerStatefulWidget {
 class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   int _masterSegment = 0;
+  int _claimFilterIndex = 0;
 
   @override
   void initState() {
@@ -443,6 +444,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
+  Widget _buildClaimFilterChip(int index, String label, {Color? activeColor}) {
+    final isSelected = _claimFilterIndex == index;
+    final color = activeColor ?? AppColors.primary;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? Colors.white : AppColors.textPrimary,
+        ),
+      ),
+      selected: isSelected,
+      selectedColor: color,
+      checkmarkColor: Colors.white,
+      onSelected: (selected) {
+        if (selected) setState(() => _claimFilterIndex = index);
+      },
+    );
+  }
+
   Widget _buildClaimsTab() {
     return FutureBuilder(
       future: ref.read(dioClientProvider).dio.get('/admin/claims'),
@@ -453,36 +475,446 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         if (snapshot.hasError) {
           return _buildTabError('Lỗi tải danh sách yêu cầu nhận đồ', snapshot.error, () => setState(() {}));
         }
-        final list = (snapshot.data?.data as List<dynamic>?) ?? [];
-        if (list.isEmpty) {
-          return const Center(child: Text('Chưa có yêu cầu nhận đồ nào cần đối chiếu'));
+        final rawList = (snapshot.data?.data as List<dynamic>?) ?? [];
+        if (rawList.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.inbox_outlined, size: 56, color: Color(0xFF94A3B8)),
+                  SizedBox(height: 12),
+                  Text(
+                    'Chưa có yêu cầu nhận đồ nào cần đối chiếu',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            ),
+          );
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          itemBuilder: (context, index) {
-            final claim = list[index];
-            final claimId = claim['id'];
-            final desc = claim['description'] ?? '';
-            final status = claim['status'] ?? 'pending';
+        final filteredList = rawList.where((c) {
+          final s = c['status'] as String? ?? 'pending';
+          if (_claimFilterIndex == 1) return s == 'pending';
+          if (_claimFilterIndex == 2) return s == 'accepted';
+          if (_claimFilterIndex == 3) return s == 'rejected';
+          return true;
+        }).toList();
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: ListTile(
-                title: Text('Yêu cầu nhận đồ #$claimId', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('Minh chứng: $desc\nTrạng thái: $status'),
-                trailing: status == 'pending'
-                    ? ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                        onPressed: () => _resolveClaim(claimId),
-                        child: const Text('Chốt trao trả'),
-                      )
-                    : Chip(label: Text(status.toString().toUpperCase())),
+        final pendingCount = rawList.where((c) => c['status'] == 'pending').length;
+        final acceptedCount = rawList.where((c) => c['status'] == 'accepted').length;
+        final rejectedCount = rawList.where((c) => c['status'] == 'rejected').length;
+
+        return Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: Colors.white,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildClaimFilterChip(0, 'Tất cả (${rawList.length})'),
+                    const SizedBox(width: 8),
+                    _buildClaimFilterChip(1, 'Chờ đối chiếu ($pendingCount)', activeColor: const Color(0xFFD97706)),
+                    const SizedBox(width: 8),
+                    _buildClaimFilterChip(2, 'Đã trao trả ($acceptedCount)', activeColor: AppColors.success),
+                    const SizedBox(width: 8),
+                    _buildClaimFilterChip(3, 'Đã từ chối ($rejectedCount)', activeColor: AppColors.error),
+                  ],
+                ),
               ),
-            );
-          },
+            ),
+            const Divider(height: 1),
+
+            Expanded(
+              child: filteredList.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Không có yêu cầu nào trong mục này',
+                        style: TextStyle(color: Colors.grey.shade600),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filteredList.length,
+                      itemBuilder: (context, index) {
+                        final item = filteredList[index];
+                        final claimId = item['id'];
+                        final postId = item['post_id'];
+                        final desc = (item['description'] as String?)?.trim() ?? '';
+                        final status = (item['status'] as String?) ?? 'pending';
+                        final createdAtStr = item['created_at'] as String?;
+                        final handoverCode = item['handover_code'] as String?;
+                        final adminNote = item['admin_note'] as String?;
+                        final evidenceImages = (item['evidence_images'] as List<dynamic>?) ?? [];
+
+                        String formattedTime = '';
+                        if (createdAtStr != null) {
+                          try {
+                            final dt = DateTime.parse(createdAtStr).toLocal();
+                            formattedTime = DateFormat('dd/MM HH:mm').format(dt);
+                          } catch (_) {}
+                        }
+
+                        // Claimant info
+                        final claimant = item['claimant'] as Map<String, dynamic>?;
+                        final claimantName = (claimant?['full_name'] as String?)?.trim() ?? 'Người dùng';
+                        final claimantEmail = (claimant?['email'] as String?)?.trim() ?? '';
+                        final claimantPhone = (claimant?['phone_number'] as String?)?.trim();
+                        final claimantCode = (claimant?['user_code'] as String?)?.trim();
+                        final claimantDept = (claimant?['department'] as String?)?.trim();
+                        final claimantAvatar = (claimant?['avatar_url'] as String?)?.trim();
+
+                        // Post info
+                        final post = item['post'] as Map<String, dynamic>?;
+                        final postTitle = (post?['title'] as String?)?.trim() ?? 'Bài đăng #$postId';
+                        final postCategory = post?['category']?['name'] as String? ?? 'Chung';
+                        final postLocation = post?['location']?['name'] as String? ?? 'Chưa rõ vị trí';
+                        final postAuthorName = (post?['author']?['full_name'] as String?)?.trim() ?? '';
+                        final postImages = (post?['images'] as List<dynamic>?) ?? [];
+                        final postFirstImage = postImages.isNotEmpty ? (postImages[0]['url'] as String?) : null;
+
+                        // Status Chip config
+                        String statusLabel = 'CHỜ ĐỐI CHIẾU';
+                        Color statusColor = const Color(0xFFD97706);
+                        Color statusBg = const Color(0xFFFFFBEB);
+                        if (status == 'accepted') {
+                          statusLabel = 'ĐÃ TRAO TRẢ';
+                          statusColor = AppColors.success;
+                          statusBg = const Color(0xFFECFDF5);
+                        } else if (status == 'rejected') {
+                          statusLabel = 'ĐÃ TỪ CHỐI';
+                          statusColor = AppColors.error;
+                          statusBg = const Color(0xFFFEF2F2);
+                        } else if (status == 'cancelled') {
+                          statusLabel = 'ĐÃ HỦY';
+                          statusColor = const Color(0xFF64748B);
+                          statusBg = const Color(0xFFF1F5F9);
+                        }
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          elevation: 1.5,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Header: Mã đơn + Thời gian + Status Chip
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Yêu cầu #$claimId',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (formattedTime.isNotEmpty)
+                                      Text(
+                                        formattedTime,
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                      ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: statusBg,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Linked Post Item Box
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          width: 52,
+                                          height: 52,
+                                          color: const Color(0xFFE2E8F0),
+                                          child: (postFirstImage != null && postFirstImage.isNotEmpty)
+                                              ? CachedNetworkImage(
+                                                  imageUrl: postFirstImage,
+                                                  fit: BoxFit.cover,
+                                                  errorWidget: (_, __, ___) => const Icon(
+                                                    Icons.broken_image_outlined,
+                                                    size: 22,
+                                                    color: Color(0xFF94A3B8),
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons.inventory_2_outlined,
+                                                  size: 24,
+                                                  color: Color(0xFF94A3B8),
+                                                ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              postTitle,
+                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '$postCategory • $postLocation',
+                                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            if (postAuthorName.isNotEmpty) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'Người nhặt đăng tin: $postAuthorName',
+                                                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Claimant Box (Người yêu cầu nhận đồ)
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(Icons.person_pin_circle_outlined, size: 15, color: AppColors.primary),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Người yêu cầu nhận lại:',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          CircleAvatar(
+                                            radius: 16,
+                                            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                                            backgroundImage: (claimantAvatar != null && claimantAvatar.isNotEmpty)
+                                                ? CachedNetworkImageProvider(claimantAvatar)
+                                                : null,
+                                            child: (claimantAvatar == null || claimantAvatar.isEmpty)
+                                                ? Text(
+                                                    claimantName.isNotEmpty ? claimantName[0].toUpperCase() : '?',
+                                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                                  )
+                                                : null,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  claimantName,
+                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                                                ),
+                                                if (claimantCode != null && claimantCode.isNotEmpty)
+                                                  Text(
+                                                    'MSSV/Mã CB: $claimantCode${claimantDept != null && claimantDept.isNotEmpty ? ' • $claimantDept' : ''}',
+                                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                                  ),
+                                                Text(
+                                                  '${claimantPhone != null && claimantPhone.isNotEmpty ? 'SĐT: $claimantPhone • ' : ''}$claimantEmail',
+                                                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Evidence description Box
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFFD97706)),
+                                          SizedBox(width: 5),
+                                          Text(
+                                            'Minh chứng nhận đồ:',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFB45309)),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        desc.isNotEmpty ? desc : '(Không có mô tả chi tiết)',
+                                        style: const TextStyle(fontSize: 13, color: Color(0xFF78350F), height: 1.3),
+                                      ),
+                                      if (evidenceImages.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 6,
+                                          children: evidenceImages.map((img) {
+                                            final imgUrl = img['url'] as String? ?? '';
+                                            return ClipRRect(
+                                              borderRadius: BorderRadius.circular(6),
+                                              child: CachedNetworkImage(
+                                                imageUrl: imgUrl,
+                                                width: 44,
+                                                height: 44,
+                                                fit: BoxFit.cover,
+                                                errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 20),
+                                              ),
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+
+                                // If Accepted -> Show secret handover code
+                                if (status == 'accepted' && handoverCode != null && handoverCode.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECFDF5),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.key, size: 16, color: AppColors.success),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Mã nhận đồ bí mật: $handoverCode',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+
+                                // Admin note if exists
+                                if (adminNote != null && adminNote.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Ghi chú Admin: $adminNote',
+                                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+                                  ),
+                                ],
+
+                                const SizedBox(height: 12),
+                                const Divider(height: 1),
+                                const SizedBox(height: 8),
+
+                                // Actions Row
+                                Row(
+                                  children: [
+                                    if (postId != null)
+                                      TextButton.icon(
+                                        onPressed: () => context.push('/post/$postId'),
+                                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                                        label: const Text('Xem tin gốc', style: TextStyle(fontSize: 13)),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppColors.primary,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ),
+                                    const Spacer(),
+                                    if (status == 'pending') ...[
+                                      OutlinedButton(
+                                        onPressed: () => _showRejectClaimDialog(claimId, claimantName),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: AppColors.error,
+                                          side: const BorderSide(color: AppColors.error),
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                        child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton.icon(
+                                        onPressed: () => _confirmResolveClaim(claimId, postTitle, claimantName),
+                                        icon: const Icon(Icons.handshake_outlined, size: 16, color: Colors.white),
+                                        label: const Text(
+                                          'Chốt trao trả',
+                                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.success,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );
@@ -742,19 +1174,100 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
-  Future<void> _resolveClaim(int claimId) async {
+  void _confirmResolveClaim(int claimId, String postTitle, String claimantName) {
+    final noteController = TextEditingController(text: 'Đã đối chiếu thông tin hợp lệ tại quầy');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Chốt trao trả tài sản', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Xác nhận trao trả món đồ "$postTitle" cho $claimantName?'),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: const Text(
+                '• Đổi trạng thái bài viết thành [ĐÃ TRAO TRẢ]\n• Sinh mã nhận đồ bí mật\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteController,
+              decoration: const InputDecoration(
+                labelText: 'Ghi chú bàn giao',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _resolveClaimWithNote(claimId, noteController.text.trim());
+            },
+            child: const Text('Xác nhận trao trả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _resolveClaimWithNote(int claimId, String note) async {
     try {
       final res = await ref.read(dioClientProvider).dio.patch(
         '/admin/claims/$claimId/resolve',
-        data: {'admin_note': 'Đã đối chiếu thông tin hợp lệ tại quầy'},
+        data: {'admin_note': note.isNotEmpty ? note : 'Đã đối chiếu thông tin hợp lệ tại quầy'},
       );
       final code = res.data['handover_code'];
       if (mounted) {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Bàn giao thành công!'),
-            content: Text('Đã tạo mã nhận đồ bí mật: $code\nĐiểm uy tín của người nhặt đã được cộng +10.'),
+            title: const Text('Bàn giao thành công!', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tài sản đã được trao trả cho người nhận thành công.'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.key, color: AppColors.success),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Mã nhận đồ: $code',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.success),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Điểm uy tín của người nhặt đã được cộng +10.'),
+              ],
+            ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
             ],
@@ -766,6 +1279,128 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Lỗi trao trả: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
+  void _showRejectClaimDialog(int claimId, String claimantName) {
+    final reasonController = TextEditingController();
+    final quickReasons = [
+      'Minh chứng không trùng khớp với vật phẩm',
+      'Không chứng minh được quyền sở hữu',
+      'Đặc điểm nhận dạng sai lệch',
+      'Sinh viên không đến đối chiếu tại quầy',
+    ];
+    String selectedReason = quickReasons.first;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Từ chối yêu cầu của $claimantName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Chọn lý do từ chối yêu cầu nhận đồ:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ...quickReasons.map((r) => ChoiceChip(
+                          label: Text(
+                            r,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: selectedReason == r ? FontWeight.bold : FontWeight.normal,
+                              color: selectedReason == r ? Colors.white : AppColors.textPrimary,
+                            ),
+                          ),
+                          selected: selectedReason == r,
+                          selectedColor: AppColors.error,
+                          checkmarkColor: Colors.white,
+                          onSelected: (selected) {
+                            if (selected) setDialogState(() => selectedReason = r);
+                          },
+                        )),
+                    ChoiceChip(
+                      label: Text(
+                        'Lý do khác...',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: selectedReason == 'khac' ? FontWeight.bold : FontWeight.normal,
+                          color: selectedReason == 'khac' ? Colors.white : AppColors.textPrimary,
+                        ),
+                      ),
+                      selected: selectedReason == 'khac',
+                      selectedColor: AppColors.error,
+                      checkmarkColor: Colors.white,
+                      onSelected: (selected) {
+                        if (selected) setDialogState(() => selectedReason = 'khac');
+                      },
+                    ),
+                  ],
+                ),
+                if (selectedReason == 'khac')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      controller: reasonController,
+                      decoration: const InputDecoration(
+                        hintText: 'Nhập lý do cụ thể gửi tới người nhận...',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      maxLines: 2,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              onPressed: () {
+                final reason = selectedReason == 'khac'
+                    ? (reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : 'Minh chứng không hợp lệ')
+                    : selectedReason;
+                Navigator.pop(ctx);
+                _rejectClaim(claimId, reason);
+              },
+              child: const Text('Xác nhận từ chối', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rejectClaim(int claimId, String reason) async {
+    try {
+      await ref.read(dioClientProvider).dio.patch(
+        '/admin/claims/$claimId/reject',
+        data: {'admin_note': reason},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã từ chối yêu cầu nhận đồ #$claimId'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi từ chối yêu cầu: $e'), backgroundColor: AppColors.error),
         );
       }
     }
