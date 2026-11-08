@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/widgets/image_upload_picker.dart';
 import '../../domain/post_model.dart';
 import '../posts_notifier.dart';
@@ -282,7 +283,13 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           items: _categories
               .map((category) => DropdownMenuItem(
                     value: category.id,
-                    child: Text(category.name, overflow: TextOverflow.ellipsis),
+                    child: Row(
+                      children: [
+                        Icon(CategoryIconHelper.getIcon(category.icon), size: 18, color: AppColors.primary),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(category.name, overflow: TextOverflow.ellipsis)),
+                      ],
+                    ),
                   ))
               .toList(),
           validator: (value) => value == null ? 'Vui lòng chọn danh mục' : null,

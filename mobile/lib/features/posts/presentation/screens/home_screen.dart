@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/domain/user_model.dart';
 import '../../../auth/presentation/auth_notifier.dart';
@@ -257,7 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   // Quick Chip: Danh mục
                   InputChip(
                     avatar: Icon(
-                      selectedCat != null ? Icons.check : Icons.category_outlined,
+                      selectedCat != null ? CategoryIconHelper.getIcon(selectedCat.icon) : Icons.category_outlined,
                       size: 14,
                       color: selectedCat != null ? Colors.white : AppColors.primary,
                     ),
@@ -425,6 +426,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     },
                   ),
                   ...state.categories.map((c) => ChoiceChip(
+                        avatar: Icon(
+                          CategoryIconHelper.getIcon(c.icon),
+                          size: 16,
+                          color: state.selectedCategoryId == c.id ? Colors.white : AppColors.primary,
+                        ),
                         label: Text(c.name),
                         selected: state.selectedCategoryId == c.id,
                         selectedColor: AppColors.primary,
@@ -540,6 +546,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                 onSelected: (_) => setSheetState(() => tempCatId = null),
                               ),
                               ...state.categories.map((c) => ChoiceChip(
+                                    avatar: Icon(
+                                      CategoryIconHelper.getIcon(c.icon),
+                                      size: 16,
+                                      color: tempCatId == c.id ? Colors.white : AppColors.primary,
+                                    ),
                                     label: Text(c.name),
                                     selected: tempCatId == c.id,
                                     selectedColor: AppColors.primary,

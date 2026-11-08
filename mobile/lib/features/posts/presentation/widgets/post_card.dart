@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/category_icon_helper.dart';
 import '../../domain/post_model.dart';
 import '../posts_notifier.dart';
 
@@ -219,7 +220,7 @@ class PostCard extends ConsumerWidget {
                     runSpacing: 6,
                     children: [
                       _buildInfoChip(
-                        icon: Icons.category_outlined,
+                        icon: CategoryIconHelper.getIcon(post.category.icon),
                         label: post.category.name,
                         color: AppColors.primary.withValues(alpha: 0.08),
                         textColor: AppColors.primary,

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/category_icon_helper.dart';
 import '../../../auth/presentation/auth_notifier.dart';
 
 class AdminPortalScreen extends ConsumerStatefulWidget {
@@ -360,10 +361,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                  child: const Icon(Icons.category, color: AppColors.primary),
+                  child: Icon(CategoryIconHelper.getIcon(icon), color: AppColors.primary),
                 ),
                 title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('Icon mã: $icon', style: const TextStyle(fontSize: 12)),
+                subtitle: Text('Biểu tượng: ${CategoryIconHelper.getLabel(icon)}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 trailing: Row(
                   mainAxisSize: minAxisSize(),
                   children: [
@@ -448,49 +449,130 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
 
   void _showCategoryDialog({int? id, String? name, String? icon}) {
     final nameCtrl = TextEditingController(text: name ?? '');
-    final iconCtrl = TextEditingController(text: icon ?? 'folder');
+    String selectedIcon = icon ?? 'folder';
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(id == null ? 'Thêm Danh mục mới' : 'Sửa Danh mục'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên danh mục')),
-            const SizedBox(height: 12),
-            TextField(controller: iconCtrl, decoration: const InputDecoration(labelText: 'Mã Icon (vd: laptop, phone)')),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(id == null ? 'Thêm Danh mục mới' : 'Sửa Danh mục'),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Tên danh mục',
+                      hintText: 'Ví dụ: Tai nghe, Căn cước công dân...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Chọn biểu tượng đại diện:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 200,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(10),
+                      color: Colors.grey.shade50,
+                    ),
+                    padding: const EdgeInsets.all(8),
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 1.0,
+                      ),
+                      itemCount: CategoryIconHelper.options.length,
+                      itemBuilder: (context, idx) {
+                        final opt = CategoryIconHelper.options[idx];
+                        final isSelected = selectedIcon.toLowerCase() == opt.key.toLowerCase();
+                        return InkWell(
+                          onTap: () => setDialogState(() => selectedIcon = opt.key),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isSelected ? AppColors.primary : Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                                width: isSelected ? 2 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  opt.icon,
+                                  size: 24,
+                                  color: isSelected ? Colors.white : AppColors.primary,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  opt.label,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: isSelected ? Colors.white : AppColors.textPrimary,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Đang chọn: ${CategoryIconHelper.getLabel(selectedIcon)}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            ElevatedButton(
+              onPressed: () async {
+                final newName = nameCtrl.text.trim();
+                if (newName.isEmpty) return;
+                Navigator.pop(ctx);
+                try {
+                  if (id == null) {
+                    await ref.read(dioClientProvider).dio.post('/admin/categories', data: {
+                      'name': newName,
+                      'icon': selectedIcon,
+                    });
+                  } else {
+                    await ref.read(dioClientProvider).dio.patch('/admin/categories/$id', data: {
+                      'name': newName,
+                      'icon': selectedIcon,
+                    });
+                  }
+                  setState(() {});
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+                  }
+                }
+              },
+              child: const Text('Lưu'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = nameCtrl.text.trim();
-              if (newName.isEmpty) return;
-              Navigator.pop(ctx);
-              try {
-                if (id == null) {
-                  await ref.read(dioClientProvider).dio.post('/admin/categories', data: {
-                    'name': newName,
-                    'icon': iconCtrl.text.trim(),
-                  });
-                } else {
-                  await ref.read(dioClientProvider).dio.patch('/admin/categories/$id', data: {
-                    'name': newName,
-                    'icon': iconCtrl.text.trim(),
-                  });
-                }
-                setState(() {});
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
-                }
-              }
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
   }
