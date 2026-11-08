@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
+import '../../features/admin/presentation/screens/admin_portal_screen.dart';
+import '../../features/claims/presentation/screens/create_claim_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/posts/presentation/screens/home_screen.dart';
 import '../../features/posts/presentation/screens/create_post_screen.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
-
 import '../../features/profile/presentation/screens/profile_screen.dart';
 
 class AppRouter {
@@ -41,12 +43,14 @@ class AppRouter {
         path: '/claim/new/:postId',
         name: 'create_claim',
         builder: (context, state) {
-          final postId = state.pathParameters['postId'] ?? '0';
-          return Scaffold(
-            appBar: AppBar(title: const Text('Gửi yêu cầu nhận lại đồ')),
-            body: Center(child: Text('Màn hình 05: Gửi yêu cầu nhận lại đồ cho tin #$postId - Code sau')),
-          );
+          final postId = int.tryParse(state.pathParameters['postId'] ?? '0') ?? 0;
+          return CreateClaimScreen(postId: postId);
         },
+      ),
+      GoRoute(
+        path: '/notifications',
+        name: 'notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/profile',
@@ -56,10 +60,7 @@ class AppRouter {
       GoRoute(
         path: '/admin',
         name: 'admin',
-        builder: (context, state) => Scaffold(
-          appBar: AppBar(title: const Text('Cổng quản trị')),
-          body: const Center(child: Text('Màn hình 07: Cổng quản trị - Code sau')),
-        ),
+        builder: (context, state) => const AdminPortalScreen(),
       ),
     ],
   );
