@@ -103,7 +103,7 @@ class PostsNotifier extends StateNotifier<PostsState> {
   }
 
   void setCategory(int? categoryId) {
-    if (state.selectedCategoryId == categoryId) {
+    if (categoryId == null || state.selectedCategoryId == categoryId) {
       state = state.copyWith(clearCategory: true);
     } else {
       state = state.copyWith(selectedCategoryId: categoryId);
@@ -112,11 +112,21 @@ class PostsNotifier extends StateNotifier<PostsState> {
   }
 
   void setLocation(int? locationId) {
-    if (state.selectedLocationId == locationId) {
+    if (locationId == null || state.selectedLocationId == locationId) {
       state = state.copyWith(clearLocation: true);
     } else {
       state = state.copyWith(selectedLocationId: locationId);
     }
+    fetchPosts(refresh: true);
+  }
+
+  void applyCombinedFilter({int? categoryId, int? locationId}) {
+    state = state.copyWith(
+      selectedCategoryId: categoryId,
+      clearCategory: categoryId == null,
+      selectedLocationId: locationId,
+      clearLocation: locationId == null,
+    );
     fetchPosts(refresh: true);
   }
 
