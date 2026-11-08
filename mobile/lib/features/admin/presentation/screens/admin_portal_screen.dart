@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -278,26 +279,84 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         if (snapshot.hasError) {
           return _buildTabError('Lỗi tải danh sách người dùng', snapshot.error, () => setState(() {}));
         }
-        final users = (snapshot.data?.data as List<dynamic>?) ?? [];
+        final rawUsers = (snapshot.data?.data as List<dynamic>?) ?? [];
+        final users = rawUsers.where((u) => u['role'] != 'admin').toList();
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
+        if (users.isEmpty) {
+          return const Center(
+            child: Text(
+              'Không có tài khoản người dùng nào',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           itemCount: users.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
           itemBuilder: (context, index) {
             final u = users[index];
             final userId = u['id'];
-            final name = u['full_name'] ?? '';
-            final email = u['email'] ?? '';
-            final isActive = u['is_active'] ?? true;
+            final name = (u['full_name'] as String?) ?? '';
+            final email = (u['email'] as String?) ?? '';
+            final avatarUrl = (u['avatar_url'] as String?)?.trim();
+            final userCode = (u['user_code'] as String?)?.trim();
+            final department = (u['department'] as String?)?.trim();
+            final isActive = (u['is_active'] as bool?) ?? true;
 
             return ListTile(
-              leading: CircleAvatar(child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?')),
-              title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(email),
-              trailing: Switch(
-                value: isActive,
-                activeThumbColor: AppColors.primary,
-                onChanged: (val) => _toggleUserActive(userId),
+              contentPadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+              leading: CircleAvatar(
+                radius: 22,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                    ? CachedNetworkImageProvider(avatarUrl)
+                    : null,
+                child: (avatarUrl == null || avatarUrl.isEmpty)
+                    ? Text(
+                        name.isNotEmpty ? name[0].toUpperCase() : '?',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                      )
+                    : null,
+              ),
+              title: Text(
+                name.isNotEmpty ? name : 'Người dùng',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 2),
+                  Text(email, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                  if (userCode != null && userCode.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                    ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isActive ? 'Hoạt động' : 'Đã khóa',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isActive ? AppColors.success : AppColors.error,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Switch(
+                    value: isActive,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => _toggleUserActive(userId),
+                  ),
+                ],
               ),
             );
           },
