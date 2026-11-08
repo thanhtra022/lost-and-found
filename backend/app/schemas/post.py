@@ -81,3 +81,15 @@ class CreatePostRequest(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=20)
     secret_details: str | None = None
     images: list[CreatePostImageRequest] = Field(default_factory=list, max_length=4)
+
+
+class UpdatePostRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=150)
+    description: str | None = Field(default=None, min_length=1)
+    category_id: int | None = Field(default=None, gt=0)
+    location_id: int | None = Field(default=None, gt=0)
+    event_time: datetime | None = None
+    storage_note: str | None = Field(default=None, max_length=255)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    secret_details: str | None = None
+    images: list[CreatePostImageRequest] | None = Field(default=None, max_length=4)

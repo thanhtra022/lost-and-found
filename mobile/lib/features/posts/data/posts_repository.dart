@@ -123,6 +123,39 @@ final response = await dioClient.dio.get(
     }
   }
 
+  Future<Result<PostModel>> updatePost({
+    required int id,
+    required String title,
+    required String description,
+    required int categoryId,
+    required int locationId,
+    required DateTime eventTime,
+    String? contactPhone,
+    required List<Map<String, dynamic>> images,
+  }) async {
+    try {
+      final response = await dioClient.dio.patch(
+        ApiEndpoints.postDetail(id),
+        data: {
+          'title': title.trim(),
+          'description': description.trim(),
+          'category_id': categoryId,
+          'location_id': locationId,
+          'event_time': eventTime.toIso8601String(),
+          if (contactPhone != null && contactPhone.trim().isNotEmpty)
+            'contact_phone': contactPhone.trim(),
+          'images': images,
+        },
+      );
+      final post = PostModel.fromJson(response.data as Map<String, dynamic>);
+      return Result.success(post);
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
   Future<Result<List<PostModel>>> getMyPosts({
   int page = 1,
   int limit = 20,

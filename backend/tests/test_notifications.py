@@ -1,6 +1,5 @@
-from datetime import datetime, timezone
 from unittest.mock import Mock
-from app.models.notification import Notification
+
 from app.services.notification_service import NotificationService
 
 
@@ -19,4 +18,3 @@ def test_notification_service_create():
     assert notif.is_read is False
     assert db.add.called
     assert db.commit.called
-

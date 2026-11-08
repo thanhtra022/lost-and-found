@@ -8,11 +8,21 @@ import '../../../../core/widgets/image_upload_picker.dart';
 import '../../../auth/presentation/auth_notifier.dart';
 import '../../domain/post_model.dart';
 import '../posts_notifier.dart';
+import 'post_detail_screen.dart';
 
 enum _PostType { lost, found }
 
 class CreatePostScreen extends ConsumerStatefulWidget {
-  const CreatePostScreen({super.key});
+  final PostModel? postToEdit;
+  final int? editPostId;
+
+  const CreatePostScreen({
+    super.key,
+    this.postToEdit,
+    this.editPostId,
+  });
+
+  bool get isEditing => postToEdit != null || editPostId != null;
 
   @override
   ConsumerState<CreatePostScreen> createState() => _CreatePostScreenState();
@@ -32,6 +42,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   int? _locationId;
   DateTime _eventTime = DateTime.now();
   bool _isLoadingOptions = true;
+  bool _isLoadingPost = false;
   bool _isSubmitting = false;
   bool _isUploadingImage = false;
   bool _hasInitializedPhone = false;
@@ -40,12 +51,50 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   @override
   void initState() {
     super.initState();
-    final currentUser = ref.read(authNotifierProvider).user;
-    if (currentUser?.phone != null && currentUser!.phone!.trim().isNotEmpty) {
-      _phoneController.text = currentUser.phone!.trim();
-      _hasInitializedPhone = true;
+    if (widget.postToEdit != null) {
+      _applyPostData(widget.postToEdit!);
+    } else if (widget.editPostId != null) {
+      _loadPostToEdit(widget.editPostId!);
+    } else {
+      final currentUser = ref.read(authNotifierProvider).user;
+      if (currentUser?.phone != null && currentUser!.phone!.trim().isNotEmpty) {
+        _phoneController.text = currentUser.phone!.trim();
+        _hasInitializedPhone = true;
+      }
     }
     _loadOptions();
+  }
+
+  void _applyPostData(PostModel post) {
+    _titleController.text = post.title;
+    _descriptionController.text = post.description;
+    _phoneController.text = post.contactPhone ?? '';
+    _hasInitializedPhone = true;
+    _type = post.isLost ? _PostType.lost : _PostType.found;
+    _categoryId = post.category.id;
+    _locationId = post.location.id;
+    _eventTime = post.eventTime;
+    _images = post.images
+        .map((img) => UploadedImageData(url: img.url, publicId: img.publicId))
+        .toList();
+  }
+
+  Future<void> _loadPostToEdit(int id) async {
+    setState(() => _isLoadingPost = true);
+    final res = await ref.read(postsRepositoryProvider).getPostDetail(id);
+    if (!mounted) return;
+    res.when(
+      success: (post) {
+        setState(() {
+          _isLoadingPost = false;
+          _applyPostData(post);
+        });
+      },
+      failure: (err) {
+        setState(() => _isLoadingPost = false);
+        _showMessage('Không thể tải bài viết: ${err.message}');
+      },
+    );
   }
 
   @override
@@ -142,31 +191,92 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    final result = await ref.read(postsRepositoryProvider).createPost(
-          type: _type == _PostType.lost ? 'lost' : 'found',
-          title: _titleController.text,
-          description: _descriptionController.text,
-          categoryId: _categoryId!,
-          locationId: _locationId!,
-          eventTime: _eventTime,
-          contactPhone: _phoneController.text,
-          images: _images.asMap().entries.map((entry) {
-            return {
-              'url': entry.value.url,
-              'public_id': entry.value.publicId,
-              'sort_order': entry.key,
-            };
-          }).toList(),
-        );
 
-    if (!mounted) return;
-    result.when(
-      success: (_) => _showSuccessDialog(),
-      failure: (error) {
-        setState(() => _isSubmitting = false);
-        _showMessage(error.message);
-      },
+    final isEditing = widget.isEditing;
+    final postId = widget.postToEdit?.id ?? widget.editPostId;
+    final imagePayload = _images.asMap().entries.map((entry) {
+      return {
+        'url': entry.value.url,
+        'public_id': entry.value.publicId,
+        'sort_order': entry.key,
+      };
+    }).toList();
+
+    if (isEditing && postId != null) {
+      final result = await ref.read(postsRepositoryProvider).updatePost(
+            id: postId,
+            title: _titleController.text,
+            description: _descriptionController.text,
+            categoryId: _categoryId!,
+            locationId: _locationId!,
+            eventTime: _eventTime,
+            contactPhone: _phoneController.text,
+            images: imagePayload,
+          );
+
+      if (!mounted) return;
+      result.when(
+        success: (updatedPost) {
+          ref.invalidate(postDetailProvider(postId));
+          ref.invalidate(myPostsProvider);
+          _showEditSuccessDialog(updatedPost);
+        },
+        failure: (error) {
+          setState(() => _isSubmitting = false);
+          _showMessage(error.message);
+        },
+      );
+    } else {
+      final result = await ref.read(postsRepositoryProvider).createPost(
+            type: _type == _PostType.lost ? 'lost' : 'found',
+            title: _titleController.text,
+            description: _descriptionController.text,
+            categoryId: _categoryId!,
+            locationId: _locationId!,
+            eventTime: _eventTime,
+            contactPhone: _phoneController.text,
+            images: imagePayload,
+          );
+
+      if (!mounted) return;
+      result.when(
+        success: (_) => _showSuccessDialog(),
+        failure: (error) {
+          setState(() => _isSubmitting = false);
+          _showMessage(error.message);
+        },
+      );
+    }
+  }
+
+  Future<void> _showEditSuccessDialog(PostModel updatedPost) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 44),
+        title: const Text('Cập nhật tin thành công'),
+        content: const Text(
+          'Bài viết đã được cập nhật thành công!\n\nNếu bài viết trước đó đã được duyệt, bài sẽ được chuyển về trạng thái "Chờ duyệt" để quản trị viên kiểm tra lại nội dung mới.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              if (context.canPop()) {
+                context.pop(true);
+              } else {
+                context.go('/post/${updatedPost.id}');
+              }
+            },
+            child: const Text('Xem bài viết'),
+          ),
+        ],
+      ),
     );
+    if (mounted) setState(() => _isSubmitting = false);
   }
 
   Future<void> _showSuccessDialog() async {
@@ -202,7 +312,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('Đăng tin mới'),
+      title: Text(widget.isEditing ? 'Chỉnh sửa tin' : 'Đăng tin mới'),
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         tooltip: 'Quay lại',
@@ -293,7 +403,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       backgroundColor: AppColors.background,
       appBar: _buildAppBar(),
       body: SafeArea(
-        child: _isLoadingOptions
+        child: (_isLoadingOptions || _isLoadingPost)
             ? const Center(child: CircularProgressIndicator())
             : _optionsError != null
                 ? _buildOptionsError()
@@ -362,9 +472,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               ),
             ],
             selected: {_type},
-            onSelectionChanged: (selection) {
-              setState(() => _type = selection.first);
-            },
+            onSelectionChanged: widget.isEditing
+                ? null
+                : (selection) {
+                    setState(() => _type = selection.first);
+                  },
           ),
         ),
         const SizedBox(height: 22),
@@ -488,7 +600,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         ),
         const SizedBox(height: 10),
         ImageUploadPicker(
+          key: ValueKey('picker_${_images.length}_${_images.map((e) => e.url).join()}'),
           maxImages: 4,
+          initialImages: _images,
           onImagesChanged: (images) {
             if (mounted) setState(() => _images = images);
           },
@@ -525,7 +639,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   strokeWidth: 2,
                 ),
               )
-            : Text(_isUploadingImage ? 'Đang tải ảnh...' : 'Đăng tin'),
+            : Text(_isUploadingImage ? 'Đang tải ảnh...' : (widget.isEditing ? 'Lưu thay đổi' : 'Đăng tin')),
       ),
     );
   }

@@ -1,7 +1,7 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.errors import ForbiddenException, NotFoundException
+from app.core.errors import ConflictException, ForbiddenException, NotFoundException
 from app.models.category import Category
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
@@ -13,6 +13,7 @@ from app.schemas.post import (
     PaginatedPostsResponse,
     PostDetailResponse,
     PostListItemResponse,
+    UpdatePostRequest,
 )
 
 
@@ -217,9 +218,7 @@ class PostService:
     ) -> PaginatedPostsResponse:
         offset = (page - 1) * limit
 
-        total = db.scalar(
-            select(func.count(PostBookmark.id)).where(PostBookmark.user_id == current_user.id)
-        ) or 0
+        total = db.scalar(select(func.count(PostBookmark.id)).where(PostBookmark.user_id == current_user.id)) or 0
 
         query = (
             select(Post)
@@ -244,6 +243,7 @@ class PostService:
             limit=limit,
             total=total,
         )
+
     @staticmethod
     def get_my_posts(
         db: Session,
@@ -253,9 +253,7 @@ class PostService:
     ) -> PaginatedPostsResponse:
         offset = (page - 1) * limit
 
-        total = db.scalar(
-            select(func.count(Post.id)).where(Post.user_id == current_user.id)
-        ) or 0
+        total = db.scalar(select(func.count(Post.id)).where(Post.user_id == current_user.id)) or 0
 
         query = (
             select(Post)
@@ -278,4 +276,88 @@ class PostService:
             page=page,
             limit=limit,
             total=total,
+        )
+
+    @staticmethod
+    def update_post(
+        db: Session,
+        post_id: int,
+        req: UpdatePostRequest,
+        current_user: User,
+    ) -> PostDetailResponse:
+        post = db.get(Post, post_id)
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Bài viết không tồn tại")
+
+        # Must be owner or admin
+        if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền chỉnh sửa bài viết này")
+
+        # Must be in editable state: pending, rejected, or approved
+        if post.status not in (PostStatus.PENDING, PostStatus.REJECTED, PostStatus.APPROVED):
+            raise ConflictException(
+                code="INVALID_STATE_TRANSITION",
+                message=f"Không thể chỉnh sửa bài viết đang ở trạng thái {post.status.value}",
+            )
+
+        if req.category_id is not None:
+            if not db.get(Category, req.category_id):
+                raise NotFoundException(code="CATEGORY_NOT_FOUND", message="Danh mục không tồn tại")
+            post.category_id = req.category_id
+
+        if req.location_id is not None:
+            if not db.get(Location, req.location_id):
+                raise NotFoundException(code="LOCATION_NOT_FOUND", message="Địa điểm không tồn tại")
+            post.location_id = req.location_id
+
+        if req.title is not None:
+            post.title = req.title.strip()
+        if req.description is not None:
+            post.description = req.description.strip()
+        if req.event_time is not None:
+            post.event_time = req.event_time
+        if req.storage_note is not None:
+            post.storage_note = req.storage_note
+        if req.contact_phone is not None:
+            post.contact_phone = req.contact_phone
+        if req.secret_details is not None:
+            post.secret_details = req.secret_details
+
+        if req.images is not None:
+            # Delete old images
+            db.query(PostImage).filter(PostImage.post_id == post.id).delete()
+            # Add updated images
+            for img in req.images:
+                post_image = PostImage(
+                    post_id=post.id,
+                    url=img.url,
+                    public_id=img.public_id,
+                    sort_order=img.sort_order,
+                )
+                db.add(post_image)
+
+        # SPEC §6.4: Nếu sửa tin đang approved hoặc rejected -> chuyển về pending để duyệt lại
+        if post.status in (PostStatus.APPROVED, PostStatus.REJECTED):
+            post.status = PostStatus.PENDING
+            post.reject_reason = None
+
+        db.commit()
+
+        query = (
+            select(Post)
+            .options(
+                joinedload(Post.category),
+                joinedload(Post.location),
+                joinedload(Post.author),
+                joinedload(Post.images),
+            )
+            .where(Post.id == post.id)
+        )
+        updated_post = db.scalars(query).unique().one()
+
+        return PostDetailResponse.model_validate(updated_post).model_copy(
+            update={
+                "is_owner": True,
+                "secret_details": updated_post.secret_details,
+            }
         )

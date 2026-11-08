@@ -538,10 +538,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 icon: const Icon(Icons.edit),
                 label: const Text('Sửa tin'),
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Chức năng sửa tin - Code sau')),
-                  );
+                onPressed: () async {
+                  final result = await context.push('/post/${post.id}/edit', extra: post);
+                  if (result == true || mounted) {
+                    ref.invalidate(postDetailProvider(post.id));
+                  }
                 },
               ),
             ),

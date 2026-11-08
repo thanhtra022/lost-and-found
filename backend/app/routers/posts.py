@@ -16,6 +16,7 @@ from app.schemas.post import (
     CreatePostRequest,
     PaginatedPostsResponse,
     PostDetailResponse,
+    UpdatePostRequest,
 )
 from app.services.post_service import PostService
 
@@ -74,6 +75,7 @@ def get_my_posts(
         limit=limit,
     )
 
+
 @router.get("/search", response_model=PaginatedPostsResponse)
 def search_posts(
     db: Annotated[Session, Depends(get_db)],
@@ -93,6 +95,8 @@ def search_posts(
         page=page,
         limit=limit,
     )
+
+
 @router.get("/bookmarks/my-bookmarks", response_model=PaginatedPostsResponse)
 def get_my_bookmarks(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -117,6 +121,21 @@ def get_post_detail(
     return PostService.get_post_detail(db=db, post_id=id, current_user=current_user)
 
 
+@router.patch("/{id}", response_model=PostDetailResponse)
+def update_post(
+    id: int,
+    req: UpdatePostRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PostDetailResponse:
+    return PostService.update_post(
+        db=db,
+        post_id=id,
+        req=req,
+        current_user=current_user,
+    )
+
+
 @router.post("/{id}/bookmark", response_model=BookmarkToggleResponse)
 def toggle_bookmark(
     id: int,
@@ -126,5 +145,3 @@ def toggle_bookmark(
     bookmarked = PostService.toggle_bookmark(db=db, post_id=id, current_user=current_user)
     msg = "Đã lưu tin vào danh sách yêu thích" if bookmarked else "Đã bỏ lưu tin"
     return BookmarkToggleResponse(bookmarked=bookmarked, message=msg)
-
-

@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -59,6 +61,8 @@ def test_get_post_detail_anonymously_hides_secret():
     assert "author" in detail
     assert detail["secret_details"] is None
     assert detail["is_owner"] is False
+
+
 def test_search_posts_by_keyword():
     response = client.get(
         "/api/v1/posts/search",
@@ -77,6 +81,7 @@ def test_search_posts_by_keyword():
 
 def test_toggle_bookmark_service():
     from unittest.mock import Mock
+
     from app.models.post import Post, PostStatus
     from app.models.post_bookmark import PostBookmark
     from app.models.user import User
@@ -98,3 +103,93 @@ def test_toggle_bookmark_service():
     bookmarked_again = PostService.toggle_bookmark(db=db, post_id=5, current_user=user)
     assert bookmarked_again is False
     assert db.delete.called
+
+
+def test_update_post_service_unit():
+    from datetime import datetime
+    from unittest.mock import Mock
+
+    import pytest
+
+    from app.core.errors import ConflictException, ForbiddenException
+    from app.models.category import Category
+    from app.models.location import Location
+    from app.models.post import Post, PostStatus, PostType
+    from app.models.user import User, UserRole
+    from app.schemas.post import UpdatePostRequest
+    from app.services.post_service import PostService
+
+    db = Mock()
+    now = datetime.now(UTC)
+    owner = User(
+        id=10,
+        email="owner@caothang.edu.vn",
+        full_name="Nguyễn Văn A",
+        role=UserRole.STUDENT,
+        created_at=now,
+        updated_at=now,
+    )
+    other = User(
+        id=99,
+        email="other@caothang.edu.vn",
+        full_name="Trần Văn B",
+        role=UserRole.STUDENT,
+        created_at=now,
+        updated_at=now,
+    )
+    cat = Category(id=1, name="Ví", icon="wallet", created_at=now)
+    loc = Location(id=2, name="Tòa A", created_at=now)
+    post = Post(
+        id=77,
+        user_id=10,
+        type=PostType.LOST,
+        title="Tiêu đề cũ",
+        description="Mô tả cũ",
+        status=PostStatus.APPROVED,
+        category_id=1,
+        location_id=2,
+        category=cat,
+        location=loc,
+        author=owner,
+        images=[],
+        event_time=now,
+        created_at=now,
+        updated_at=now,
+    )
+
+    # 1. Non-owner cannot update
+    db.get.side_effect = lambda model, id_: post if model == Post else None
+    with pytest.raises(ForbiddenException):
+        PostService.update_post(
+            db=db,
+            post_id=77,
+            req=UpdatePostRequest(title="Mới"),
+            current_user=other,
+        )
+
+    # 2. Cannot update resolved post
+    post.status = PostStatus.RESOLVED
+    with pytest.raises(ConflictException):
+        PostService.update_post(
+            db=db,
+            post_id=77,
+            req=UpdatePostRequest(title="Mới"),
+            current_user=owner,
+        )
+
+    # 3. Owner can update approved post -> changes to PENDING
+    post.status = PostStatus.APPROVED
+    db.get.side_effect = lambda model, id_: post if model == Post else (cat if model == Category else loc)
+    mock_query_exec = Mock()
+    mock_query_exec.unique.return_value.one.return_value = post
+    db.scalars.return_value = mock_query_exec
+
+    res = PostService.update_post(
+        db=db,
+        post_id=77,
+        req=UpdatePostRequest(title="Tiêu đề mới cập nhật"),
+        current_user=owner,
+    )
+    assert post.title == "Tiêu đề mới cập nhật"
+    assert post.status == PostStatus.PENDING
+    assert res.is_owner is True
