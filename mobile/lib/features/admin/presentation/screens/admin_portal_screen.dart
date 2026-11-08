@@ -12,11 +12,12 @@ class AdminPortalScreen extends ConsumerStatefulWidget {
 
 class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _masterSegment = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -54,6 +55,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
             Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
             Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
+            Tab(icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
             Tab(icon: Icon(Icons.bar_chart_outlined), text: 'Thống kê'),
           ],
         ),
@@ -64,6 +66,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           _buildPendingPostsTab(),
           _buildClaimsTab(),
           _buildUsersTab(),
+          _buildMasterDataTab(),
           _buildStatisticsTab(),
         ],
       ),
@@ -282,6 +285,320 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     }
   }
 
+  Widget _buildMasterDataTab() {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          color: Colors.white,
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Danh mục'), icon: Icon(Icons.category_outlined)),
+                    ButtonSegment(value: 1, label: Text('Địa điểm'), icon: Icon(Icons.place_outlined)),
+                  ],
+                  selected: {_masterSegment},
+                  onSelectionChanged: (set) => setState(() => _masterSegment = set.first),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(_masterSegment == 0 ? 'Thêm mục' : 'Thêm vị trí'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onPressed: () {
+                  if (_masterSegment == 0) {
+                    _showCategoryDialog();
+                  } else {
+                    _showLocationDialog();
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _masterSegment == 0 ? _buildCategoriesList() : _buildLocationsList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoriesList() {
+    return FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get('/categories'),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text('Lỗi tải danh mục: ${snapshot.error}'));
+        }
+        final list = (snapshot.data?.data as List<dynamic>?) ?? [];
+        if (list.isEmpty) {
+          return const Center(child: Text('Chưa có danh mục nào'));
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final cat = list[index];
+            final id = cat['id'];
+            final name = cat['name'] ?? '';
+            final icon = cat['icon'] ?? 'folder';
+
+            return Card(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                  child: const Icon(Icons.category, color: AppColors.primary),
+                ),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text('Icon mã: $icon', style: const TextStyle(fontSize: 12)),
+                trailing: Row(
+                  mainAxisSize: minAxisSize(),
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, color: Colors.blue),
+                      tooltip: 'Sửa',
+                      onPressed: () => _showCategoryDialog(id: id, name: name, icon: icon),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      tooltip: 'Xóa',
+                      onPressed: () => _deleteCategory(id),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLocationsList() {
+    return FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get('/locations'),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text('Lỗi tải địa điểm: ${snapshot.error}'));
+        }
+        final list = (snapshot.data?.data as List<dynamic>?) ?? [];
+        if (list.isEmpty) {
+          return const Center(child: Text('Chưa có địa điểm nào'));
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final loc = list[index];
+            final id = loc['id'];
+            final name = loc['name'] ?? '';
+            final desc = loc['description'] ?? 'Khuôn viên trường';
+
+            return Card(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Colors.orange.withValues(alpha: 0.1),
+                  child: const Icon(Icons.place, color: Colors.orange),
+                ),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(desc, style: const TextStyle(fontSize: 12)),
+                trailing: Row(
+                  mainAxisSize: minAxisSize(),
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, color: Colors.blue),
+                      tooltip: 'Sửa',
+                      onPressed: () => _showLocationDialog(id: id, name: name, description: loc['description']),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      tooltip: 'Xóa',
+                      onPressed: () => _deleteLocation(id),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  MainAxisSize minAxisSize() => MainAxisSize.min;
+
+  void _showCategoryDialog({int? id, String? name, String? icon}) {
+    final nameCtrl = TextEditingController(text: name ?? '');
+    final iconCtrl = TextEditingController(text: icon ?? 'folder');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(id == null ? 'Thêm Danh mục mới' : 'Sửa Danh mục'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên danh mục')),
+            const SizedBox(height: 12),
+            TextField(controller: iconCtrl, decoration: const InputDecoration(labelText: 'Mã Icon (vd: laptop, phone)')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          ElevatedButton(
+            onPressed: () async {
+              final newName = nameCtrl.text.trim();
+              if (newName.isEmpty) return;
+              Navigator.pop(ctx);
+              try {
+                if (id == null) {
+                  await ref.read(dioClientProvider).dio.post('/admin/categories', data: {
+                    'name': newName,
+                    'icon': iconCtrl.text.trim(),
+                  });
+                } else {
+                  await ref.read(dioClientProvider).dio.patch('/admin/categories/$id', data: {
+                    'name': newName,
+                    'icon': iconCtrl.text.trim(),
+                  });
+                }
+                setState(() {});
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+                }
+              }
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLocationDialog({int? id, String? name, String? description}) {
+    final nameCtrl = TextEditingController(text: name ?? '');
+    final descCtrl = TextEditingController(text: description ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(id == null ? 'Thêm Địa điểm mới' : 'Sửa Địa điểm'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên vị trí/tòa nhà')),
+            const SizedBox(height: 12),
+            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Mô tả chi tiết')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          ElevatedButton(
+            onPressed: () async {
+              final newName = nameCtrl.text.trim();
+              if (newName.isEmpty) return;
+              Navigator.pop(ctx);
+              try {
+                if (id == null) {
+                  await ref.read(dioClientProvider).dio.post('/admin/locations', data: {
+                    'name': newName,
+                    'description': descCtrl.text.trim(),
+                  });
+                } else {
+                  await ref.read(dioClientProvider).dio.patch('/admin/locations/$id', data: {
+                    'name': newName,
+                    'description': descCtrl.text.trim(),
+                  });
+                }
+                setState(() {});
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+                }
+              }
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteCategory(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận xóa'),
+        content: const Text('Bạn có chắc muốn xóa danh mục này không?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    try {
+      await ref.read(dioClientProvider).dio.delete('/admin/categories/$id');
+      setState(() {});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể xóa: $e')));
+      }
+    }
+  }
+
+  Future<void> _deleteLocation(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận xóa'),
+        content: const Text('Bạn có chắc muốn xóa địa điểm này không?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    try {
+      await ref.read(dioClientProvider).dio.delete('/admin/locations/$id');
+      setState(() {});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể xóa: $e')));
+      }
+    }
+  }
+
   Widget _buildStatisticsTab() {
     return FutureBuilder(
       future: ref.read(dioClientProvider).dio.get('/admin/statistics'),
@@ -312,7 +629,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         final totalUsers = stats['total_users'] ?? 0;
         final totalClaims = stats['total_claims'] ?? 0;
         final resolvedRate = stats['resolved_rate'] ?? 0.0;
-        final topLocations = (stats['top_locations'] as List<dynamic>?) ?? [];
+        final byStatus = (stats['by_status'] as List<dynamic>?) ?? [];
+        final byCategory = (stats['by_category'] as List<dynamic>?) ?? [];
+        final byLocation = (stats['by_location'] as List<dynamic>?) ?? [];
 
         return RefreshIndicator(
           onRefresh: () async => setState(() {}),
@@ -365,7 +684,59 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Top 5 Vị trí Thất lạc Nhiều Nhất',
+                  'Thống kê theo Trạng thái bài đăng',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: byStatus.map((s) {
+                    final status = s['status'] ?? '';
+                    final count = s['count'] ?? 0;
+                    String label;
+                    Color color;
+                    switch (status) {
+                      case 'approved':
+                        label = 'Đã duyệt';
+                        color = Colors.green;
+                        break;
+                      case 'pending':
+                        label = 'Chờ duyệt';
+                        color = Colors.orange;
+                        break;
+                      case 'resolved':
+                        label = 'Đã trao trả';
+                        color = Colors.blue;
+                        break;
+                      case 'rejected':
+                        label = 'Từ chối';
+                        color = Colors.red;
+                        break;
+                      default:
+                        label = status;
+                        color = Colors.grey;
+                    }
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: color.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('$label: ', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+                          Text('$count', style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Thống kê theo Danh mục đồ vật',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
@@ -374,25 +745,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: topLocations.length,
+                    itemCount: byCategory.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, index) {
-                      final loc = topLocations[index];
-                      final name = loc['location_name'] ?? 'Chưa xác định';
-                      final count = loc['count'] ?? 0;
+                      final item = byCategory[index];
+                      final name = item['category_name'] ?? 'Danh mục';
+                      final total = item['total_count'] ?? 0;
+                      final lost = item['lost_count'] ?? 0;
+                      final found = item['found_count'] ?? 0;
 
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: index < 3 ? AppColors.primary : Colors.grey.shade300,
-                          child: Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              color: index < 3 ? Colors.white : Colors.black87,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          backgroundColor: Colors.blue.shade50,
+                          child: const Icon(Icons.category, color: AppColors.primary, size: 20),
                         ),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found', style: const TextStyle(fontSize: 12)),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -400,8 +768,50 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            '$count tin',
+                            '$total tin',
                             style: TextStyle(color: Colors.blue.shade800, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Thống kê theo Địa điểm trong trường',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: byLocation.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = byLocation[index];
+                      final name = item['location_name'] ?? 'Địa điểm';
+                      final total = item['total_count'] ?? 0;
+                      final lost = item['lost_count'] ?? 0;
+                      final found = item['found_count'] ?? 0;
+
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Colors.orange.shade50,
+                          child: const Icon(Icons.place, color: Colors.orange, size: 20),
+                        ),
+                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found', style: const TextStyle(fontSize: 12)),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$total tin',
+                            style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold, fontSize: 12),
                           ),
                         ),
                       );

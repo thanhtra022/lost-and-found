@@ -2,16 +2,25 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.deps import get_db, require_admin
+from app.models.category import Category
 from app.models.claim_request import ClaimRequest
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.user import User
 from app.schemas.auth import UserResponse
+from app.schemas.master import (
+    CategoryResponse,
+    CreateCategoryRequest,
+    CreateLocationRequest,
+    LocationResponse,
+    UpdateCategoryRequest,
+    UpdateLocationRequest,
+)
 from app.schemas.post import (
     PaginatedPostsResponse,
     PostDetailResponse,
@@ -242,6 +251,27 @@ class TopLocationStat(BaseModel):
     count: int
 
 
+class StatusStat(BaseModel):
+    status: str
+    count: int
+
+
+class CategoryStat(BaseModel):
+    category_id: int
+    category_name: str
+    total_count: int
+    lost_count: int
+    found_count: int
+
+
+class LocationStat(BaseModel):
+    location_id: int
+    location_name: str
+    total_count: int
+    lost_count: int
+    found_count: int
+
+
 class AdminStatisticsResponse(BaseModel):
     total_posts: int
     total_lost: int
@@ -252,6 +282,9 @@ class AdminStatisticsResponse(BaseModel):
     total_claims: int
     resolved_rate: float
     top_locations: list[TopLocationStat]
+    by_status: list[StatusStat]
+    by_category: list[CategoryStat]
+    by_location: list[LocationStat]
 
 
 @router.get("/statistics", response_model=AdminStatisticsResponse)
@@ -290,6 +323,61 @@ def get_admin_statistics(
         for row in top_loc_rows
     ]
 
+    # Thống kê theo trạng thái
+    status_rows = db.execute(select(Post.status, func.count(Post.id)).group_by(Post.status)).all()
+    by_status = [
+        StatusStat(status=row[0].value if hasattr(row[0], "value") else str(row[0]), count=row[1])
+        for row in status_rows
+    ]
+
+    # Thống kê theo danh mục (tổng, mất, nhặt)
+    cat_rows = db.execute(
+        select(
+            Category.id,
+            Category.name,
+            func.count(Post.id).label("total_count"),
+            func.coalesce(func.sum(case((Post.type == PostType.LOST, 1), else_=0)), 0).label("lost_count"),
+            func.coalesce(func.sum(case((Post.type == PostType.FOUND, 1), else_=0)), 0).label("found_count"),
+        )
+        .join(Post, Post.category_id == Category.id, isouter=True)
+        .group_by(Category.id, Category.name)
+        .order_by(func.count(Post.id).desc())
+    ).all()
+    by_category = [
+        CategoryStat(
+            category_id=row[0],
+            category_name=row[1],
+            total_count=row[2] or 0,
+            lost_count=int(row[3] or 0),
+            found_count=int(row[4] or 0),
+        )
+        for row in cat_rows
+    ]
+
+    # Thống kê theo địa điểm (tổng, mất, nhặt)
+    loc_rows = db.execute(
+        select(
+            Location.id,
+            Location.name,
+            func.count(Post.id).label("total_count"),
+            func.coalesce(func.sum(case((Post.type == PostType.LOST, 1), else_=0)), 0).label("lost_count"),
+            func.coalesce(func.sum(case((Post.type == PostType.FOUND, 1), else_=0)), 0).label("found_count"),
+        )
+        .join(Post, Post.location_id == Location.id, isouter=True)
+        .group_by(Location.id, Location.name)
+        .order_by(func.count(Post.id).desc())
+    ).all()
+    by_location = [
+        LocationStat(
+            location_id=row[0],
+            location_name=row[1],
+            total_count=row[2] or 0,
+            lost_count=int(row[3] or 0),
+            found_count=int(row[4] or 0),
+        )
+        for row in loc_rows
+    ]
+
     return AdminStatisticsResponse(
         total_posts=total_posts,
         total_lost=total_lost,
@@ -300,4 +388,130 @@ def get_admin_statistics(
         total_claims=total_claims,
         resolved_rate=resolved_rate,
         top_locations=top_locations,
+        by_status=by_status,
+        by_category=by_category,
+        by_location=by_location,
     )
+
+
+# ------------------ CATEGORIES & LOCATIONS CRUD ------------------
+
+
+@router.post("/categories", response_model=CategoryResponse, status_code=201)
+def create_category(
+    req: CreateCategoryRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> CategoryResponse:
+    existing = db.scalar(select(Category).where(Category.name == req.name.strip()))
+    if existing:
+        raise ConflictException(code="CATEGORY_EXISTS", message="Danh mục này đã tồn tại")
+
+    category = Category(name=req.name.strip(), icon=req.icon.strip() if req.icon else "folder")
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return CategoryResponse.model_validate(category)
+
+
+@router.patch("/categories/{category_id}", response_model=CategoryResponse)
+def update_category(
+    category_id: int,
+    req: UpdateCategoryRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> CategoryResponse:
+    category = db.scalar(select(Category).where(Category.id == category_id))
+    if not category:
+        raise NotFoundException(code="CATEGORY_NOT_FOUND", message="Không tìm thấy danh mục")
+
+    if req.name is not None and req.name.strip():
+        existing = db.scalar(select(Category).where(Category.name == req.name.strip(), Category.id != category_id))
+        if existing:
+            raise ConflictException(code="CATEGORY_EXISTS", message="Tên danh mục này đã tồn tại")
+        category.name = req.name.strip()
+    if req.icon is not None:
+        category.icon = req.icon.strip()
+
+    db.commit()
+    db.refresh(category)
+    return CategoryResponse.model_validate(category)
+
+
+@router.delete("/categories/{category_id}")
+def delete_category(
+    category_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    category = db.scalar(select(Category).where(Category.id == category_id))
+    if not category:
+        raise NotFoundException(code="CATEGORY_NOT_FOUND", message="Không tìm thấy danh mục")
+
+    post_count = db.scalar(select(func.count(Post.id)).where(Post.category_id == category_id)) or 0
+    if post_count > 0:
+        raise BadRequestException(code="CATEGORY_IN_USE", message="Không thể xóa danh mục đang có bài viết liên kết")
+
+    db.delete(category)
+    db.commit()
+    return {"message": "Đã xóa danh mục thành công"}
+
+
+@router.post("/locations", response_model=LocationResponse, status_code=201)
+def create_location(
+    req: CreateLocationRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> LocationResponse:
+    existing = db.scalar(select(Location).where(Location.name == req.name.strip()))
+    if existing:
+        raise ConflictException(code="LOCATION_EXISTS", message="Địa điểm này đã tồn tại")
+
+    location = Location(name=req.name.strip(), description=req.description.strip() if req.description else None)
+    db.add(location)
+    db.commit()
+    db.refresh(location)
+    return LocationResponse.model_validate(location)
+
+
+@router.patch("/locations/{location_id}", response_model=LocationResponse)
+def update_location(
+    location_id: int,
+    req: UpdateLocationRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> LocationResponse:
+    location = db.scalar(select(Location).where(Location.id == location_id))
+    if not location:
+        raise NotFoundException(code="LOCATION_NOT_FOUND", message="Không tìm thấy địa điểm")
+
+    if req.name is not None and req.name.strip():
+        existing = db.scalar(select(Location).where(Location.name == req.name.strip(), Location.id != location_id))
+        if existing:
+            raise ConflictException(code="LOCATION_EXISTS", message="Tên địa điểm này đã tồn tại")
+        location.name = req.name.strip()
+    if req.description is not None:
+        location.description = req.description.strip() if req.description.strip() else None
+
+    db.commit()
+    db.refresh(location)
+    return LocationResponse.model_validate(location)
+
+
+@router.delete("/locations/{location_id}")
+def delete_location(
+    location_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    location = db.scalar(select(Location).where(Location.id == location_id))
+    if not location:
+        raise NotFoundException(code="LOCATION_NOT_FOUND", message="Không tìm thấy địa điểm")
+
+    post_count = db.scalar(select(func.count(Post.id)).where(Post.location_id == location_id)) or 0
+    if post_count > 0:
+        raise BadRequestException(code="LOCATION_IN_USE", message="Không thể xóa địa điểm đang có bài viết liên kết")
+
+    db.delete(location)
+    db.commit()
+    return {"message": "Đã xóa địa điểm thành công"}

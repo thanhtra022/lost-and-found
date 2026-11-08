@@ -1,3 +1,4 @@
+from datetime import UTC
 from unittest.mock import Mock
 
 import pytest
@@ -25,15 +26,17 @@ def test_generate_handover_code():
 
 
 def test_admin_statistics_endpoint():
+    from app.models.post import PostStatus
     from app.models.user import User, UserRole
     from app.routers.admin import get_admin_statistics
 
     db = Mock()
-    # Mocking db.scalar returning integers
     db.scalar.side_effect = [10, 6, 4, 3, 2, 5, 4]  # total_posts, lost, found, resolved, pending, users, claims
-    db.execute.return_value.all.return_value = [
-        (1, "Khu A - Tòa nhà A", 5),
-        (2, "Căn tin", 3),
+    db.execute.return_value.all.side_effect = [
+        [(1, "Khu A - Tòa nhà A", 5), (2, "Căn tin", 3)],  # top_locations
+        [(PostStatus.APPROVED, 6), (PostStatus.RESOLVED, 3)],  # by_status
+        [(1, "Ví tiền", 5, 3, 2), (2, "Thẻ sinh viên", 3, 2, 1)],  # by_category
+        [(1, "Khu A", 5, 3, 2), (2, "Căn tin", 3, 2, 1)],  # by_location
     ]
 
     admin_user = User(id=1, email="admin@caothang.edu.vn", role=UserRole.ADMIN)
@@ -45,4 +48,34 @@ def test_admin_statistics_endpoint():
     assert res.total_resolved == 3
     assert res.resolved_rate == 30.0
     assert len(res.top_locations) == 2
-    assert res.top_locations[0].location_name == "Khu A - Tòa nhà A"
+    assert len(res.by_status) == 2
+    assert len(res.by_category) == 2
+    assert len(res.by_location) == 2
+    assert res.by_category[0].category_name == "Ví tiền"
+    assert res.by_category[0].lost_count == 3
+
+
+def test_admin_create_category():
+    from datetime import datetime
+
+    from app.models.user import User, UserRole
+    from app.routers.admin import create_category
+    from app.schemas.master import CreateCategoryRequest
+
+    db = Mock()
+    db.scalar.return_value = None  # no existing category
+
+    def fake_refresh(instance):
+        instance.id = 1
+        instance.created_at = datetime.now(UTC)
+
+    db.refresh.side_effect = fake_refresh
+
+    admin_user = User(id=1, email="admin@caothang.edu.vn", role=UserRole.ADMIN)
+    req = CreateCategoryRequest(name="Laptop", icon="laptop")
+
+    res = create_category(req=req, _admin=admin_user, db=db)
+    assert res.name == "Laptop"
+    assert res.id == 1
+    assert db.add.called
+    assert db.commit.called
