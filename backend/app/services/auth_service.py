@@ -55,6 +55,7 @@ class AuthService:
             user_code=req.user_code.strip() if req.user_code else None,
             department=req.department,
             role=UserRole.STUDENT,
+            reputation_score=0,
             is_verified=True,
             is_active=True,
         )

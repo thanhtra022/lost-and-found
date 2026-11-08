@@ -954,6 +954,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             final avatarUrl = (u['avatar_url'] as String?)?.trim();
             final userCode = (u['user_code'] as String?)?.trim();
             final department = (u['department'] as String?)?.trim();
+            final repScore = (u['reputation_score'] as int?) ?? 0;
             final isActive = (u['is_active'] as bool?) ?? true;
 
             return ListTile(
@@ -980,14 +981,32 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 children: [
                   const SizedBox(height: 2),
                   Text(email, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                  if (userCode != null && userCode.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(
+                      children: [
+                        if (userCode != null && userCode.isNotEmpty) ...[
+                          Text(
+                            'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
+                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Text(
+                            '⭐ $repScore điểm',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
                 ],
               ),
               trailing: Row(

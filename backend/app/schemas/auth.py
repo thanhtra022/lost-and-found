@@ -84,10 +84,16 @@ class UserResponse(BaseModel):
     role: UserRole
     department: str | None = None
     avatar_url: str | None = None
+    reputation_score: int = 0
     is_verified: bool
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("reputation_score", mode="before")
+    @classmethod
+    def set_reputation_score(cls, v: object) -> int:
+        return v if isinstance(v, int) else 0
 
 
 class TokenResponse(BaseModel):

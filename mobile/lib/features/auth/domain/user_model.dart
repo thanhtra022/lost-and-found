@@ -7,6 +7,7 @@ class UserModel {
   final String role;
   final String? department;
   final String? avatarUrl;
+  final int reputationScore;
   final bool isVerified;
   final bool isActive;
 
@@ -19,6 +20,7 @@ class UserModel {
     required this.role,
     this.department,
     this.avatarUrl,
+    this.reputationScore = 0,
     required this.isVerified,
     required this.isActive,
   });
@@ -32,6 +34,7 @@ class UserModel {
     String? role,
     String? department,
     String? avatarUrl,
+    int? reputationScore,
     bool? isVerified,
     bool? isActive,
   }) {
@@ -44,6 +47,7 @@ class UserModel {
       role: role ?? this.role,
       department: department ?? this.department,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      reputationScore: reputationScore ?? this.reputationScore,
       isVerified: isVerified ?? this.isVerified,
       isActive: isActive ?? this.isActive,
     );
@@ -61,6 +65,7 @@ class UserModel {
       role: json['role'] as String? ?? 'student',
       department: json['department'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      reputationScore: json['reputation_score'] as int? ?? 0,
       isVerified: json['is_verified'] as bool? ?? false,
       isActive: json['is_active'] as bool? ?? true,
     );
@@ -76,6 +81,7 @@ class UserModel {
       'role': role,
       'department': department,
       'avatar_url': avatarUrl,
+      'reputation_score': reputationScore,
       'is_verified': isVerified,
       'is_active': isActive,
     };
