@@ -323,7 +323,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = ref.watch(authNotifierProvider).user;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
@@ -346,20 +346,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             unselectedLabelColor: Color(0xFF64748B),
             indicatorColor: AppColors.primary,
             indicatorWeight: 3,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             tabs: [
               Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
               Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
+              Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
             ],
           ),
         ),
         body: TabBarView(
           children: [
-            
             _buildProfileInfoTab(user),
-
-            
             _buildMyPostsTab(),
+            _buildMyClaimsTab(),
           ],
         ),
       ),
@@ -592,11 +591,182 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
                   onTap: _showChangePasswordDialog,
                 ),
+                if (user?.role == 'admin') ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.admin_panel_settings, color: AppColors.error),
+                    title: const Text(
+                      'Cổng Quản trị viên (Admin Portal)',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error),
+                    ),
+                    subtitle: const Text('Duyệt tin, đối chiếu trao trả & tài khoản', style: TextStyle(fontSize: 12)),
+                    trailing: const Icon(Icons.chevron_right, color: AppColors.error),
+                    onTap: () => context.push('/admin'),
+                  ),
+                ],
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMyClaimsTab() {
+    return FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get('/claims/my-claims'),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Lỗi tải danh sách: ${snapshot.error}'),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () => setState(() {}),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          );
+        }
+        final data = snapshot.data?.data as List<dynamic>? ?? [];
+        if (data.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () async => setState(() {}),
+            child: ListView(
+              children: const [
+                SizedBox(height: 120),
+                Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.assignment_late_outlined, size: 64, color: Color(0xFF94A3B8)),
+                      SizedBox(height: 12),
+                      Text(
+                        'Bạn chưa gửi yêu cầu nhận lại món đồ nào',
+                        style: TextStyle(fontSize: 16, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => setState(() {}),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: data.length,
+            itemBuilder: (context, index) {
+              final claim = data[index];
+              final post = claim['post'];
+              final status = claim['status'] ?? 'pending';
+              final handoverCode = claim['handover_code'];
+              final adminNote = claim['admin_note'];
+              final description = claim['description'] ?? '';
+
+              String statusText;
+              Color statusColor;
+              switch (status) {
+                case 'approved':
+                  statusText = 'Chấp thuận';
+                  statusColor = Colors.green;
+                  break;
+                case 'rejected':
+                  statusText = 'Từ chối';
+                  statusColor = Colors.red;
+                  break;
+                default:
+                  statusText = 'Chờ duyệt';
+                  statusColor = Colors.orange;
+              }
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              post?['title'] ?? 'Bài đăng #${claim['post_id']}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                            ),
+                            child: Text(
+                              statusText,
+                              style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Minh chứng: $description',
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (status == 'approved' && handoverCode != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.green.shade300),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.key, color: Colors.green, size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Mã nhận đồ: $handoverCode',
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (adminNote != null && adminNote.toString().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Phản hồi từ Admin: $adminNote',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                            color: status == 'rejected' ? Colors.red.shade700 : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

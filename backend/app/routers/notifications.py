@@ -77,3 +77,4 @@ def mark_as_read(
     db.commit()
     db.refresh(notif)
     return NotificationResponse.model_validate(notif)
+

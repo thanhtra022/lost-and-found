@@ -141,3 +141,4 @@ def reject_claim(
     db.commit()
     db.refresh(claim)
     return ClaimResponse.model_validate(claim)
+

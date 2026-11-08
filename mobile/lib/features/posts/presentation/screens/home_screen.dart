@@ -66,11 +66,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           IconButton(
             icon: const Icon(Icons.notifications_none),
             tooltip: 'Thông báo',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Tính năng Thông báo - Code sau')),
-              );
-            },
+            onPressed: () => context.push('/notifications'),
           ),
           if (!authState.isAuthenticated)
             TextButton.icon(

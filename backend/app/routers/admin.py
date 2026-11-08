@@ -7,14 +7,16 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.deps import get_db, require_admin
+from app.models.claim_request import ClaimRequest
+from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.user import User
+from app.schemas.auth import UserResponse
 from app.schemas.post import (
     PaginatedPostsResponse,
     PostDetailResponse,
     PostListItemResponse,
 )
-from app.schemas.auth import UserResponse
 from app.services.notification_service import NotificationService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -27,9 +29,7 @@ def get_pending_posts(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=50),
 ) -> PaginatedPostsResponse:
-    total = db.scalar(
-        select(func.count(Post.id)).where(Post.status == PostStatus.PENDING)
-    ) or 0
+    total = db.scalar(select(func.count(Post.id)).where(Post.status == PostStatus.PENDING)) or 0
 
     query = (
         select(Post)
@@ -212,14 +212,7 @@ def get_users_list(
             )
         )
 
-    users = (
-        db.scalars(
-            query.order_by(User.created_at.desc())
-            .offset((page - 1) * limit)
-            .limit(limit)
-        )
-        .all()
-    )
+    users = db.scalars(query.order_by(User.created_at.desc()).offset((page - 1) * limit).limit(limit)).all()
     return [UserResponse.model_validate(u) for u in users]
 
 
@@ -241,3 +234,70 @@ def toggle_user_active(
     db.commit()
     db.refresh(user)
     return UserResponse.model_validate(user)
+
+
+class TopLocationStat(BaseModel):
+    location_id: int | None
+    location_name: str
+    count: int
+
+
+class AdminStatisticsResponse(BaseModel):
+    total_posts: int
+    total_lost: int
+    total_found: int
+    total_resolved: int
+    total_pending: int
+    total_users: int
+    total_claims: int
+    resolved_rate: float
+    top_locations: list[TopLocationStat]
+
+
+@router.get("/statistics", response_model=AdminStatisticsResponse)
+def get_admin_statistics(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AdminStatisticsResponse:
+    total_posts = db.scalar(select(func.count(Post.id))) or 0
+    total_lost = db.scalar(select(func.count(Post.id)).where(Post.type == PostType.LOST)) or 0
+    total_found = db.scalar(select(func.count(Post.id)).where(Post.type == PostType.FOUND)) or 0
+    total_resolved = db.scalar(select(func.count(Post.id)).where(Post.status == PostStatus.RESOLVED)) or 0
+    total_pending = db.scalar(select(func.count(Post.id)).where(Post.status == PostStatus.PENDING)) or 0
+    total_users = db.scalar(select(func.count(User.id))) or 0
+    total_claims = db.scalar(select(func.count(ClaimRequest.id))) or 0
+
+    resolved_rate = round((total_resolved / total_posts * 100), 1) if total_posts > 0 else 0.0
+
+    top_loc_rows = db.execute(
+        select(
+            Post.location_id,
+            Location.name,
+            func.count(Post.id).label("post_count"),
+        )
+        .join(Location, Post.location_id == Location.id, isouter=True)
+        .group_by(Post.location_id, Location.name)
+        .order_by(func.count(Post.id).desc())
+        .limit(5)
+    ).all()
+
+    top_locations = [
+        TopLocationStat(
+            location_id=row[0],
+            location_name=row[1] or "Chưa xác định",
+            count=row[2],
+        )
+        for row in top_loc_rows
+    ]
+
+    return AdminStatisticsResponse(
+        total_posts=total_posts,
+        total_lost=total_lost,
+        total_found=total_found,
+        total_resolved=total_resolved,
+        total_pending=total_pending,
+        total_users=total_users,
+        total_claims=total_claims,
+        resolved_rate=resolved_rate,
+        top_locations=top_locations,
+    )

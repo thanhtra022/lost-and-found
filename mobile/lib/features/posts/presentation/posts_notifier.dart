@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/posts_repository.dart';
 import 'posts_state.dart';
-import '../domain/post_model.dart';
 
 final postsRepositoryProvider = Provider<PostsRepository>((ref) {
   final dioClient = ref.watch(dioClientProvider);

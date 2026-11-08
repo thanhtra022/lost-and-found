@@ -424,6 +424,36 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       );
     }
 
+    if (post.status == 'resolved') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Center(
+            child: Text(
+              'MÓN ĐỒ ĐÃ ĐƯỢC TRAO TRẢ',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (isOwner) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -484,7 +514,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           ),
           child: ElevatedButton(
             onPressed: () {
-              context.go('/claim/new/${post.id}');
+              context.push('/claim/new/${post.id}');
             },
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),

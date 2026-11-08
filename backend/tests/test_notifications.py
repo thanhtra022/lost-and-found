@@ -19,3 +19,4 @@ def test_notification_service_create():
     assert notif.is_read is False
     assert db.add.called
     assert db.commit.called
+

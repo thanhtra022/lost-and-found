@@ -16,7 +16,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -49,10 +49,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           labelColor: AppColors.primary,
           unselectedLabelColor: const Color(0xFF64748B),
           indicatorColor: AppColors.primary,
+          isScrollable: true,
           tabs: const [
             Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
             Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
             Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
+            Tab(icon: Icon(Icons.bar_chart_outlined), text: 'Thống kê'),
           ],
         ),
       ),
@@ -62,6 +64,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           _buildPendingPostsTab(),
           _buildClaimsTab(),
           _buildUsersTab(),
+          _buildStatisticsTab(),
         ],
       ),
     );
@@ -203,7 +206,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               subtitle: Text(email),
               trailing: Switch(
                 value: isActive,
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
                 onChanged: (val) => _toggleUserActive(userId),
               ),
             );
@@ -277,5 +280,181 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         );
       }
     }
+  }
+
+  Widget _buildStatisticsTab() {
+    return FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get('/admin/statistics'),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Lỗi nạp thống kê: ${snapshot.error}'),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () => setState(() {}),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          );
+        }
+        final stats = snapshot.data?.data as Map<String, dynamic>? ?? {};
+        final totalPosts = stats['total_posts'] ?? 0;
+        final totalLost = stats['total_lost'] ?? 0;
+        final totalFound = stats['total_found'] ?? 0;
+        final totalResolved = stats['total_resolved'] ?? 0;
+        final totalUsers = stats['total_users'] ?? 0;
+        final totalClaims = stats['total_claims'] ?? 0;
+        final resolvedRate = stats['resolved_rate'] ?? 0.0;
+        final topLocations = (stats['top_locations'] as List<dynamic>?) ?? [];
+
+        return RefreshIndicator(
+          onRefresh: () async => setState(() {}),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Chỉ số Hoạt động Hệ thống',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                ),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _buildKpiCard(
+                      title: 'Tổng bài đăng',
+                      value: '$totalPosts',
+                      subtitle: 'Mất: $totalLost | Nhặt: $totalFound',
+                      icon: Icons.article_outlined,
+                      color: Colors.blue,
+                    ),
+                    _buildKpiCard(
+                      title: 'Đã trao trả',
+                      value: '$totalResolved',
+                      subtitle: 'Tỷ lệ: $resolvedRate%',
+                      icon: Icons.task_alt,
+                      color: Colors.green,
+                    ),
+                    _buildKpiCard(
+                      title: 'Người dùng',
+                      value: '$totalUsers',
+                      subtitle: 'Tài khoản trường',
+                      icon: Icons.group_outlined,
+                      color: Colors.purple,
+                    ),
+                    _buildKpiCard(
+                      title: 'Yêu cầu nhận đồ',
+                      value: '$totalClaims',
+                      subtitle: 'Đơn đối soát',
+                      icon: Icons.assignment_turned_in_outlined,
+                      color: Colors.orange,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Top 5 Vị trí Thất lạc Nhiều Nhất',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: topLocations.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final loc = topLocations[index];
+                      final name = loc['location_name'] ?? 'Chưa xác định';
+                      final count = loc['count'] ?? 0;
+
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: index < 3 ? AppColors.primary : Colors.grey.shade300,
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              color: index < 3 ? Colors.white : Colors.black87,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$count tin',
+                            style: TextStyle(color: Colors.blue.shade800, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildKpiCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+              Icon(icon, color: color, size: 20),
+            ],
+          ),
+          Text(
+            value,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color),
+          ),
+          Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+        ],
+      ),
+    );
   }
 }

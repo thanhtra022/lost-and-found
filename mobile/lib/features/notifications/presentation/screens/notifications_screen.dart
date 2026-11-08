@@ -31,3 +31,4 @@ class NotificationsScreen extends ConsumerWidget {
     );
   }
 }
+
