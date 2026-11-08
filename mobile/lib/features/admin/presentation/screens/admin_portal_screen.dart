@@ -80,10 +80,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         elevation: 0,
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: EdgeInsets.zero,
           labelColor: AppColors.primary,
           unselectedLabelColor: const Color(0xFF64748B),
           indicatorColor: AppColors.primary,
-          isScrollable: true,
+          indicatorWeight: 3,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           tabs: const [
             Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
             Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
