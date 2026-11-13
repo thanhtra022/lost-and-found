@@ -10,7 +10,9 @@ from app.models.claim_request import ClaimRequest, ClaimStatus
 from app.models.post import Post
 from app.models.user import User
 from app.schemas.claim import (
+    AcceptClaimRequest,
     ClaimResponse,
+    ConfirmHandoverRequest,
     CreateClaimRequest,
     RejectClaimRequest,
     ResolveClaimRequest,
@@ -112,6 +114,56 @@ def get_admin_claims(
     stmt = stmt.order_by(ClaimRequest.created_at.desc()).offset((page - 1) * limit).limit(limit)
     claims = db.scalars(stmt).unique().all()
     return [ClaimResponse.model_validate(c) for c in claims]
+
+
+@router.patch("/admin/claims/{claim_id}/accept", response_model=ClaimResponse)
+def accept_claim(
+    claim_id: int,
+    req: AcceptClaimRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    accepted_claim = ClaimService.accept_claim(
+        db=db,
+        claim_id=claim_id,
+        admin_id=_admin.id,
+        admin_note=req.admin_note,
+    )
+    return ClaimResponse.model_validate(accepted_claim)
+
+
+@router.patch("/admin/claims/{claim_id}/confirm-handover", response_model=ClaimResponse)
+def confirm_claim_handover(
+    claim_id: int,
+    req: ConfirmHandoverRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    completed_claim = ClaimService.confirm_handover(
+        db=db,
+        claim_id=claim_id,
+        admin_id=_admin.id,
+        handover_code=req.handover_code,
+        handover_proof_image=req.handover_proof_image,
+        admin_note=req.admin_note,
+    )
+    return ClaimResponse.model_validate(completed_claim)
+
+
+@router.patch("/admin/claims/{claim_id}/cancel-handover", response_model=ClaimResponse)
+def cancel_claim_handover(
+    claim_id: int,
+    req: RejectClaimRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClaimResponse:
+    cancelled_claim = ClaimService.cancel_handover(
+        db=db,
+        claim_id=claim_id,
+        admin_id=_admin.id,
+        reason=req.admin_note,
+    )
+    return ClaimResponse.model_validate(cancelled_claim)
 
 
 @router.patch("/admin/claims/{claim_id}/resolve", response_model=ClaimResponse)

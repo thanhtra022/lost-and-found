@@ -580,6 +580,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                               ),
                             ),
+                          if (post.isHandoverPending) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD97706),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'CHỜ TRAO TRẢ',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                           if (post.isClosed) ...[
                             const SizedBox(width: 8),
                             Container(
@@ -849,6 +867,52 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               'MÓN ĐỒ ĐÃ ĐƯỢC TRAO TRẢ',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
             ),
+          ),
+        ),
+      );
+    }
+
+    if (post.isHandoverPending) {
+      final isMyAccepted = post.myClaimStatus == 'accepted';
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.hourglass_top_rounded, color: Color(0xFFD97706), size: 22),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  isMyAccepted
+                      ? 'Đơn của bạn đã được duyệt!\nVui lòng mang mã nhận đồ và thẻ SV/CCCD đến văn phòng/bàn bảo vệ để nhận lại đồ.'
+                      : 'MÓN ĐỒ ĐANG CHỜ TRAO TRẢ CHO CHỦ NHÂN',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFB45309),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
           ),
         ),
       );

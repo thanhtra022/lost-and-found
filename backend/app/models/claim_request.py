@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 class ClaimStatus(str, enum.Enum):
     PENDING = "pending"
     ACCEPTED = "accepted"
+    COMPLETED = "completed"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
 

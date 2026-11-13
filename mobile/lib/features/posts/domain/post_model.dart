@@ -137,6 +137,7 @@ class PostModel {
   bool get isFound => type == 'found';
   bool get isResolved => status == 'resolved';
   bool get isClosed => status == 'closed';
+  bool get isHandoverPending => status == 'handover_pending';
 
   factory PostModel.fromJson(Map<String, dynamic> json) {
     return PostModel(

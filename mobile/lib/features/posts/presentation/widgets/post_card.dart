@@ -179,6 +179,27 @@ class PostCard extends ConsumerWidget {
                       ),
                     ),
                   ),
+                // Badge CHỜ TRAO TRẢ nếu handover_pending
+                if (post.isHandoverPending)
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD97706),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'CHỜ TRAO TRẢ',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
 

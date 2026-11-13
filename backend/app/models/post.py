@@ -32,6 +32,7 @@ class PostStatus(str, enum.Enum):
     RESOLVED = "resolved"
     CLOSED = "closed"
     ARCHIVED = "archived"
+    HANDOVER_PENDING = "handover_pending"
 
 
 class Post(Base):

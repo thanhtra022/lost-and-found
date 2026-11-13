@@ -19,6 +19,16 @@ class ResolveClaimRequest(BaseModel):
     admin_note: str | None = None
 
 
+class AcceptClaimRequest(BaseModel):
+    admin_note: str | None = None
+
+
+class ConfirmHandoverRequest(BaseModel):
+    handover_code: str
+    handover_proof_image: str | None = None
+    admin_note: str | None = None
+
+
 class RejectClaimRequest(BaseModel):
     admin_note: str
 

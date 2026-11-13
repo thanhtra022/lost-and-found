@@ -79,3 +79,47 @@ def test_admin_create_category():
     assert res.id == 1
     assert db.add.called
     assert db.commit.called
+
+
+def test_two_step_handover_flow():
+    from app.models.claim_request import ClaimRequest, ClaimStatus
+    from app.models.user import User
+
+    db = Mock()
+    claim = ClaimRequest(id=101, post_id=1, claimant_id=20, status=ClaimStatus.PENDING)
+    post = Post(id=1, user_id=10, status=PostStatus.APPROVED, title="Ví tiền rơi")
+    finder = User(id=10, email="finder@caothang.edu.vn", reputation_score=50)
+
+    # Step 1: Accept claim
+    db.scalar.side_effect = [claim, post]
+    accepted = ClaimService.accept_claim(db=db, claim_id=101, admin_id=1)
+
+    assert accepted.status == ClaimStatus.ACCEPTED
+    assert post.status == PostStatus.HANDOVER_PENDING
+    assert accepted.handover_code is not None
+    assert len(accepted.handover_code) == 6
+
+    # Step 2: Confirm handover with wrong code -> raises BadRequestException
+    db.scalar.side_effect = [accepted, post]
+    with pytest.raises(BadRequestException) as exc:
+        ClaimService.confirm_handover(
+            db=db,
+            claim_id=101,
+            admin_id=1,
+            handover_code="WRONG1",
+        )
+    assert exc.value.code == "INVALID_HANDOVER_CODE"
+
+    # Step 2: Confirm handover with correct code -> success
+    db.scalar.side_effect = [accepted, post, finder]
+    db.scalars.return_value.all.return_value = []  # other claims
+    completed = ClaimService.confirm_handover(
+        db=db,
+        claim_id=101,
+        admin_id=1,
+        handover_code=accepted.handover_code,
+    )
+
+    assert completed.status == ClaimStatus.COMPLETED
+    assert post.status == PostStatus.RESOLVED
+    assert finder.reputation_score == 60  # +10 points

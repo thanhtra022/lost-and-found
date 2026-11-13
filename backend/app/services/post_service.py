@@ -104,7 +104,7 @@ class PostService:
                 joinedload(Post.author),
                 joinedload(Post.images),
             )
-            .where(Post.status == PostStatus.APPROVED)
+            .where(Post.status.in_([PostStatus.APPROVED, PostStatus.HANDOVER_PENDING]))
         )
 
         if post_type:
@@ -155,7 +155,7 @@ class PostService:
         is_owner = current_user is not None and post.user_id == current_user.id
         is_admin = current_user is not None and current_user.role == UserRole.ADMIN
 
-        if post.status not in (PostStatus.APPROVED, PostStatus.RESOLVED):
+        if post.status not in (PostStatus.APPROVED, PostStatus.RESOLVED, PostStatus.HANDOVER_PENDING):
             if not is_owner and not is_admin:
                 raise ForbiddenException(
                     code="FORBIDDEN",
@@ -398,10 +398,10 @@ class PostService:
         if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
             raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền xóa bài viết này")
 
-        if post.status == PostStatus.RESOLVED:
+        if post.status in (PostStatus.RESOLVED, PostStatus.HANDOVER_PENDING):
             raise ConflictException(
                 code="CANNOT_DELETE_RESOLVED_POST",
-                message="Không thể xóa bài viết đã hoàn tất trao trả",
+                message="Không thể xóa bài viết đang chờ hoặc đã hoàn tất trao trả",
             )
 
         db.delete(post)
@@ -417,10 +417,10 @@ class PostService:
         if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
             raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền đóng bài viết này")
 
-        if post.status == PostStatus.RESOLVED:
+        if post.status in (PostStatus.RESOLVED, PostStatus.HANDOVER_PENDING):
             raise ConflictException(
                 code="CANNOT_CLOSE_RESOLVED_POST",
-                message="Không thể đóng bài viết đã hoàn tất trao trả",
+                message="Không thể đóng bài viết đang chờ hoặc đã hoàn tất trao trả",
             )
 
         post.status = PostStatus.CLOSED
@@ -513,7 +513,7 @@ class PostService:
         if not post:
             raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
 
-        if post.status not in (PostStatus.APPROVED, PostStatus.RESOLVED):
+        if post.status not in (PostStatus.APPROVED, PostStatus.RESOLVED, PostStatus.HANDOVER_PENDING):
             raise BadRequestException(
                 code="POST_NOT_COMMENTABLE", message="Chỉ có thể bình luận trên bài viết công khai"
             )

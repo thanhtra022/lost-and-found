@@ -499,12 +499,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           final s = c['status'] as String? ?? 'pending';
           if (_claimFilterIndex == 1) return s == 'pending';
           if (_claimFilterIndex == 2) return s == 'accepted';
-          if (_claimFilterIndex == 3) return s == 'rejected';
+          if (_claimFilterIndex == 3) return s == 'completed' || s == 'resolved';
+          if (_claimFilterIndex == 4) return s == 'rejected';
           return true;
         }).toList();
 
         final pendingCount = rawList.where((c) => c['status'] == 'pending').length;
         final acceptedCount = rawList.where((c) => c['status'] == 'accepted').length;
+        final completedCount = rawList.where((c) => c['status'] == 'completed' || c['status'] == 'resolved').length;
         final rejectedCount = rawList.where((c) => c['status'] == 'rejected').length;
 
         return Column(
@@ -520,9 +522,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     const SizedBox(width: 8),
                     _buildClaimFilterChip(1, 'Chờ đối chiếu ($pendingCount)', activeColor: const Color(0xFFD97706)),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(2, 'Đã trao trả ($acceptedCount)', activeColor: AppColors.success),
+                    _buildClaimFilterChip(2, 'Chờ trao trả ($acceptedCount)', activeColor: const Color(0xFF2563EB)),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(3, 'Đã từ chối ($rejectedCount)', activeColor: AppColors.error),
+                    _buildClaimFilterChip(3, 'Đã trao trả ($completedCount)', activeColor: AppColors.success),
+                    const SizedBox(width: 8),
+                    _buildClaimFilterChip(4, 'Đã từ chối ($rejectedCount)', activeColor: AppColors.error),
                   ],
                 ),
               ),
@@ -582,6 +586,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         Color statusColor = const Color(0xFFD97706);
                         Color statusBg = const Color(0xFFFFFBEB);
                         if (status == 'accepted') {
+                          statusLabel = 'CHỜ TRAO TRẢ';
+                          statusColor = const Color(0xFF2563EB);
+                          statusBg = const Color(0xFFEFF6FF);
+                        } else if (status == 'completed' || status == 'resolved') {
                           statusLabel = 'ĐÃ TRAO TRẢ';
                           statusColor = AppColors.success;
                           statusBg = const Color(0xFFECFDF5);
@@ -892,10 +900,35 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                       ),
                                       const SizedBox(width: 8),
                                       ElevatedButton.icon(
-                                        onPressed: () => _confirmResolveClaim(claimId, postTitle, claimantName),
+                                        onPressed: () => _confirmAcceptClaim(claimId, postTitle, claimantName),
+                                        icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
+                                        label: const Text(
+                                          'Duyệt minh chứng',
+                                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF2563EB),
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ),
+                                    ] else if (status == 'accepted') ...[
+                                      OutlinedButton(
+                                        onPressed: () => _confirmCancelHandover(claimId, postTitle, claimantName),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: const Color(0xFF64748B),
+                                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                        child: const Text('Hủy duyệt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton.icon(
+                                        onPressed: () => _showConfirmHandoverDialog(claimId, postTitle, claimantName, handoverCode),
                                         icon: const Icon(Icons.handshake_outlined, size: 16, color: Colors.white),
                                         label: const Text(
-                                          'Chốt trao trả',
+                                          'Xác nhận đã trao đồ',
                                           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
                                         ),
                                         style: ElevatedButton.styleFrom(
@@ -1193,35 +1226,35 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     );
   }
 
-  void _confirmResolveClaim(int claimId, String postTitle, String claimantName) {
-    final noteController = TextEditingController(text: 'Đã đối chiếu thông tin hợp lệ tại quầy');
+  void _confirmAcceptClaim(int claimId, String postTitle, String claimantName) {
+    final noteController = TextEditingController(text: 'Minh chứng hợp lệ, đã duyệt cho nhận đồ');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Chốt trao trả tài sản', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Duyệt minh chứng nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Xác nhận trao trả món đồ "$postTitle" cho $claimantName?'),
+            Text('Xác nhận duyệt minh chứng của $claimantName cho bài "$postTitle"?'),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
               ),
               child: const Text(
-                '• Đổi trạng thái bài viết thành [ĐÃ TRAO TRẢ]\n• Sinh mã nhận đồ bí mật\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                '• Trạng thái chuyển sang: [CHỜ TRAO TRẢ]\n• Hệ thống cấp mã nhận đồ bí mật gửi cho sinh viên qua thông báo\n• Sinh viên sẽ mang mã và thẻ SV đến nhận đồ tại quầy.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.4),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: noteController,
               decoration: const InputDecoration(
-                labelText: 'Ghi chú bàn giao',
+                labelText: 'Ghi chú duyệt minh chứng',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
@@ -1235,72 +1268,221 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             child: const Text('Hủy'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-            onPressed: () {
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            onPressed: () async {
               Navigator.pop(ctx);
-              _resolveClaimWithNote(claimId, noteController.text.trim());
+              try {
+                final res = await ref.read(dioClientProvider).dio.patch(
+                  '/admin/claims/$claimId/accept',
+                  data: {'admin_note': noteController.text.trim()},
+                );
+                final code = res.data['handover_code'];
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: const Text('Đã duyệt minh chứng!', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Đã chuyển bài viết sang trạng thái [CHỜ TRAO TRẢ].'),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFF93C5FD)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.key, color: Color(0xFF2563EB)),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Mã nhận đồ: $code',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E40AF)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text('Sinh viên đã nhận được thông báo kèm mã để đến quầy nhận đồ.'),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Đóng')),
+                      ],
+                    ),
+                  );
+                  setState(() {});
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Lỗi duyệt minh chứng: $e'), backgroundColor: AppColors.error),
+                  );
+                }
+              }
             },
-            child: const Text('Xác nhận trao trả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Duyệt & Cấp mã', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _resolveClaimWithNote(int claimId, String note) async {
-    try {
-      final res = await ref.read(dioClientProvider).dio.patch(
-        '/admin/claims/$claimId/resolve',
-        data: {'admin_note': note.isNotEmpty ? note : 'Đã đối chiếu thông tin hợp lệ tại quầy'},
-      );
-      final code = res.data['handover_code'];
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Bàn giao thành công!', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Tài sản đã được trao trả cho người nhận thành công.'),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.key, color: AppColors.success),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Mã nhận đồ: $code',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.success),
-                      ),
-                    ],
-                  ),
+  void _showConfirmHandoverDialog(int claimId, String postTitle, String claimantName, String? expectedCode) {
+    final codeController = TextEditingController(text: expectedCode ?? '');
+    final noteController = TextEditingController(text: 'Đã nhận đồ trực tiếp tại quầy, đối chiếu thẻ SV hợp lệ');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận trao trả tại quầy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Sinh viên $claimantName nhận món đồ "$postTitle".'),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
-                const SizedBox(height: 12),
-                const Text('Điểm uy tín của người nhặt đã được cộng +10.'),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+                child: const Text(
+                  '• Đối chiếu mã 6 số do sinh viên cung cấp\n• Hoàn tất chuyển bài viết sang [ĐÃ TRAO TRẢ]\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF065F46), height: 1.4),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: codeController,
+                decoration: const InputDecoration(
+                  labelText: 'Mã nhận đồ bí mật (6 số)*',
+                  hintText: 'Nhập mã đối chiếu...',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.key, color: AppColors.success),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteController,
+                decoration: const InputDecoration(
+                  labelText: 'Ghi chú bàn giao',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                maxLines: 2,
+              ),
             ],
           ),
-        );
-        setState(() {});
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi trao trả: $e'), backgroundColor: AppColors.error),
-        );
-      }
-    }
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+            onPressed: () async {
+              final inputCode = codeController.text.trim();
+              if (inputCode.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Vui lòng nhập mã nhận đồ để đối chiếu')),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              try {
+                await ref.read(dioClientProvider).dio.patch(
+                  '/admin/claims/$claimId/confirm-handover',
+                  data: {
+                    'handover_code': inputCode,
+                    'admin_note': noteController.text.trim(),
+                  },
+                );
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: const Text('Hoàn tất trao trả!', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Đã trao trả món đồ "$postTitle" cho $claimantName thành công!'),
+                          const SizedBox(height: 12),
+                          const Text('• Trạng thái bài viết: ĐÃ TRAO TRẢ\n• Điểm uy tín người nhặt: +10 điểm'),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Đóng')),
+                      ],
+                    ),
+                  );
+                  setState(() {});
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Lỗi xác nhận trao trả: $e'), backgroundColor: AppColors.error),
+                  );
+                }
+              }
+            },
+            child: const Text('Xác nhận trao đồ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmCancelHandover(int claimId, String postTitle, String claimantName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hủy duyệt trao trả', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        content: Text(
+          'Bạn có chắc chắn muốn hủy duyệt yêu cầu của $claimantName cho bài "$postTitle"?\n\nBài viết sẽ quay lại danh sách tiếp nhận yêu cầu để những người khác có thể nhận lại.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Đóng'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ref.read(dioClientProvider).dio.patch(
+                  '/admin/claims/$claimId/cancel-handover',
+                  data: {'admin_note': 'Hủy duyệt do quá hạn nhận đồ hoặc thông tin không khớp'},
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Đã hủy duyệt và mở lại bài viết'), backgroundColor: AppColors.success),
+                  );
+                  setState(() {});
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Lỗi hủy duyệt: $e'), backgroundColor: AppColors.error),
+                  );
+                }
+              }
+            },
+            child: const Text('Hủy duyệt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showRejectClaimDialog(int claimId, String claimantName) {
