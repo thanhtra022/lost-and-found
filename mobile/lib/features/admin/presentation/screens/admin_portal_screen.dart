@@ -1018,36 +1018,39 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               title: Text(
                 name.isNotEmpty ? name : 'Người dùng',
                 style: const TextStyle(fontWeight: FontWeight.w600),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 2),
-                  Text(email, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Row(
-                      children: [
-                        if (userCode != null && userCode.isNotEmpty) ...[
-                          Text(
-                            'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFFBEB),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
-                          ),
-                          child: Text(
-                            '⭐ $repScore điểm',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    email,
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (userCode != null && userCode.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Text(
+                      '⭐ $repScore điểm',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
                     ),
                   ),
                 ],
@@ -1066,6 +1069,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   const SizedBox(width: 4),
                   Switch(
                     value: isActive,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     activeThumbColor: AppColors.primary,
                     onChanged: (val) => _toggleUserActive(userId),
                   ),
