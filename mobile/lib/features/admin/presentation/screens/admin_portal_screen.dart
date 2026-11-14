@@ -2165,6 +2165,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         label = 'Chờ duyệt';
                         color = Colors.orange;
                         break;
+                      case 'handover_pending':
+                        label = 'Chờ trao trả';
+                        color = const Color(0xFFD97706);
+                        break;
                       case 'resolved':
                         label = 'Đã trao trả';
                         color = Colors.blue;
@@ -2172,6 +2176,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       case 'rejected':
                         label = 'Từ chối';
                         color = Colors.red;
+                        break;
+                      case 'closed':
+                        label = 'Đã đóng';
+                        color = Colors.grey;
                         break;
                       default:
                         label = status;

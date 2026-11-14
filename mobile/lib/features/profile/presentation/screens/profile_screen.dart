@@ -52,6 +52,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         return 'Chờ duyệt';
       case 'approved':
         return 'Đã duyệt';
+      case 'handover_pending':
+        return 'Chờ trao trả';
       case 'rejected':
         return 'Từ chối';
       case 'resolved':
@@ -69,6 +71,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         return Colors.orange;
       case 'approved':
         return Colors.green;
+      case 'handover_pending':
+        return const Color(0xFFD97706);
       case 'rejected':
         return Colors.red;
       case 'resolved':
@@ -712,16 +716,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               String statusText;
               Color statusColor;
               switch (status) {
+                case 'accepted':
                 case 'approved':
-                  statusText = 'Chấp thuận';
+                  statusText = 'Chờ nhận đồ';
+                  statusColor = const Color(0xFFD97706);
+                  break;
+                case 'completed':
+                  statusText = 'Đã nhận đồ';
                   statusColor = Colors.green;
                   break;
                 case 'rejected':
                   statusText = 'Từ chối';
                   statusColor = Colors.red;
                   break;
+                case 'cancelled':
+                  statusText = 'Đã hủy';
+                  statusColor = Colors.grey;
+                  break;
                 default:
-                  statusText = 'Chờ duyệt';
+                  statusText = 'Chờ đối chiếu';
                   statusColor = Colors.orange;
               }
 
@@ -765,7 +778,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (status == 'approved' && handoverCode != null) ...[
+                      if ((status == 'accepted' || status == 'approved') && handoverCode != null) ...[
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
