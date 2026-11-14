@@ -872,72 +872,82 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 const Divider(height: 1),
                                 const SizedBox(height: 8),
 
-                                // Actions Row
-                                Row(
+                                // Actions Row (Wrap để chống tràn trên màn hình nhỏ)
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (postId != null)
                                       TextButton.icon(
                                         onPressed: () => context.push('/post/$postId'),
-                                        icon: const Icon(Icons.visibility_outlined, size: 16),
-                                        label: const Text('Xem tin gốc', style: TextStyle(fontSize: 13)),
+                                        icon: const Icon(Icons.visibility_outlined, size: 15),
+                                        label: const Text('Xem tin gốc', style: TextStyle(fontSize: 12)),
                                         style: TextButton.styleFrom(
                                           foregroundColor: AppColors.primary,
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                           visualDensity: VisualDensity.compact,
                                         ),
-                                      ),
-                                    const Spacer(),
-                                    if (status == 'pending') ...[
-                                      OutlinedButton(
-                                        onPressed: () => _showRejectClaimDialog(claimId, claimantName),
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: AppColors.error,
-                                          side: const BorderSide(color: AppColors.error),
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      ElevatedButton.icon(
-                                        onPressed: () => _confirmAcceptClaim(claimId, postTitle, claimantName),
-                                        icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
-                                        label: const Text(
-                                          'Duyệt minh chứng',
-                                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF2563EB),
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                      ),
-                                    ] else if (status == 'accepted') ...[
-                                      OutlinedButton(
-                                        onPressed: () => _confirmCancelHandover(claimId, postTitle, claimantName),
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: const Color(0xFF64748B),
-                                          side: const BorderSide(color: Color(0xFFCBD5E1)),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        child: const Text('Hủy duyệt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      ElevatedButton.icon(
-                                        onPressed: () => _showConfirmHandoverDialog(claimId, postTitle, claimantName, handoverCode),
-                                        icon: const Icon(Icons.handshake_outlined, size: 16, color: Colors.white),
-                                        label: const Text(
-                                          'Xác nhận đã trao đồ',
-                                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.success,
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                      ),
-                                    ],
+                                      )
+                                    else
+                                      const SizedBox.shrink(),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (status == 'pending') ...[
+                                          OutlinedButton(
+                                            onPressed: () => _showRejectClaimDialog(claimId, claimantName),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: AppColors.error,
+                                              side: const BorderSide(color: AppColors.error),
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                            child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          ElevatedButton.icon(
+                                            onPressed: () => _confirmAcceptClaim(claimId, postTitle, claimantName),
+                                            icon: const Icon(Icons.check_circle_outline, size: 15, color: Colors.white),
+                                            label: const Text(
+                                              'Duyệt minh chứng',
+                                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFF2563EB),
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                          ),
+                                        ] else if (status == 'accepted') ...[
+                                          OutlinedButton(
+                                            onPressed: () => _confirmCancelHandover(claimId, postTitle, claimantName),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: const Color(0xFF64748B),
+                                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                            child: const Text('Hủy duyệt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          ElevatedButton.icon(
+                                            onPressed: () => _showConfirmHandoverDialog(claimId, postTitle, claimantName, handoverCode),
+                                            icon: const Icon(Icons.handshake_outlined, size: 15, color: Colors.white),
+                                            label: const Text(
+                                              'Xác nhận trao đồ',
+                                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: AppColors.success,
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ],
