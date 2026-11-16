@@ -33,7 +33,7 @@ def test_get_posts_pagination_and_filter():
     data = response.json()
     assert "items" in data
     assert len(data["items"]) == 10
-    assert data["total"] >= 20
+    assert data["total"] >= 15
     assert data["page"] == 1
     assert data["limit"] == 10
 

@@ -147,3 +147,26 @@ def test_refresh_token_flow():
     )
     assert reuse_res.status_code == 401
     assert reuse_res.json()["error"]["code"] == "TOKEN_REUSED"
+
+
+def test_register_duplicate_user_code():
+    from app.core.errors import ConflictException
+
+    db = Mock()
+    # Mock finding an existing user with the same user_code
+    db.scalar.side_effect = [None, Mock()]
+
+    with pytest.raises(ConflictException) as excinfo:
+        AuthService.register(
+            db,
+            UserRegisterRequest(
+                email="student2@caothang.edu.vn",
+                password="Password123!",
+                full_name="Duplicate Code Student",
+                user_code="0306211001",
+            ),
+        )
+
+    assert excinfo.value.code == "USER_CODE_EXISTS"
+    assert "Mã sinh viên/cán bộ đã tồn tại" in excinfo.value.message
+
