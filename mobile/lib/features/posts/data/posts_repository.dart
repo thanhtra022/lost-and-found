@@ -97,6 +97,7 @@ final response = await dioClient.dio.get(
     required int locationId,
     required DateTime eventTime,
     String? contactPhone,
+    String? secretDetails,
     required List<Map<String, dynamic>> images,
   }) async {
     try {
@@ -111,6 +112,8 @@ final response = await dioClient.dio.get(
           'event_time': eventTime.toIso8601String(),
           if (contactPhone != null && contactPhone.trim().isNotEmpty)
             'contact_phone': contactPhone.trim(),
+          if (secretDetails != null && secretDetails.trim().isNotEmpty)
+            'secret_details': secretDetails.trim(),
           'images': images,
         },
       );
@@ -131,6 +134,7 @@ final response = await dioClient.dio.get(
     required int locationId,
     required DateTime eventTime,
     String? contactPhone,
+    String? secretDetails,
     required List<Map<String, dynamic>> images,
   }) async {
     try {
@@ -144,6 +148,8 @@ final response = await dioClient.dio.get(
           'event_time': eventTime.toIso8601String(),
           if (contactPhone != null && contactPhone.trim().isNotEmpty)
             'contact_phone': contactPhone.trim(),
+          if (secretDetails != null && secretDetails.trim().isNotEmpty)
+            'secret_details': secretDetails.trim(),
           'images': images,
         },
       );

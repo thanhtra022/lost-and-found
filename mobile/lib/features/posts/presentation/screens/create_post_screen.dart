@@ -33,6 +33,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _secretDetailsController = TextEditingController();
 
   List<CategoryModel> _categories = [];
   List<LocationModel> _locations = [];
@@ -69,6 +70,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     _titleController.text = post.title;
     _descriptionController.text = post.description;
     _phoneController.text = post.contactPhone ?? '';
+    _secretDetailsController.text = post.secretDetails ?? '';
     _hasInitializedPhone = true;
     _type = post.isLost ? _PostType.lost : _PostType.found;
     _categoryId = post.category.id;
@@ -102,6 +104,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _phoneController.dispose();
+    _secretDetailsController.dispose();
     super.dispose();
   }
 
@@ -211,6 +214,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             locationId: _locationId!,
             eventTime: _eventTime,
             contactPhone: _phoneController.text,
+            secretDetails: _type == _PostType.found ? _secretDetailsController.text.trim() : null,
             images: imagePayload,
           );
 
@@ -235,6 +239,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             locationId: _locationId!,
             eventTime: _eventTime,
             contactPhone: _phoneController.text,
+            secretDetails: _type == _PostType.found ? _secretDetailsController.text.trim() : null,
             images: imagePayload,
           );
 
@@ -661,6 +666,33 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             return null;
           },
         ),
+        if (_type == _PostType.found) ...[
+          const SizedBox(height: 18),
+          const Row(
+            children: [
+              Icon(Icons.lock_outline, size: 18, color: Color(0xFFD97706)),
+              SizedBox(width: 6),
+              Expanded(
+                child: _FieldLabel('Đặc điểm bí mật (Chỉ bạn và Admin thấy)'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Nhập các chi tiết đặc biệt để Admin đối chiếu khi có người nhận đồ (VD: vật phẩm bên trong ví, số seri, hình nền khóa điện thoại, vết trầy đặc biệt...). Thông tin này hoàn toàn ẩn trên bảng tin công khai.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _secretDetailsController,
+            textCapitalization: TextCapitalization.sentences,
+            minLines: 2,
+            maxLines: 4,
+            decoration: _inputDecoration(
+              'Ví dụ: Bên trong ngăn khóa kéo có 1 tờ 2 USD may mắn...',
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         const _FieldLabel('Số điện thoại liên hệ (không bắt buộc)'),
         const SizedBox(height: 8),
