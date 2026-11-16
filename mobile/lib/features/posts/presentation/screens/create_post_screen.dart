@@ -280,15 +280,76 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   Future<void> _showSuccessDialog() async {
+    final isFound = _type == _PostType.found;
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 44),
-        title: const Text('Đăng tin thành công'),
-        content: const Text(
-          'Bài viết đã gửi và đang chờ Admin duyệt',
+        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 48),
+        title: Text(
+          isFound ? 'Gửi tin nhặt đồ thành công' : 'Đăng tin thành công',
+          style: const TextStyle(fontWeight: FontWeight.bold),
           textAlign: TextAlign.center,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isFound
+                    ? 'Bài viết đã được gửi và đang chờ Admin duyệt.'
+                    : 'Bài viết đã gửi và đang chờ Admin duyệt.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+              ),
+              if (isFound) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.location_on, color: AppColors.primary, size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            'Lưu ý quan trọng:',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) để kiểm chứng thì bài viết mới được duyệt nhé.',
+                        style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF1E3A8A)),
+                      ),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.stars, color: Color(0xFFD97706), size: 16),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Hoàn tất trao trả sẽ được cộng +10 điểm uy tín!',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         actions: [
           FilledButton(
@@ -296,7 +357,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               Navigator.of(dialogContext).pop();
               context.go('/home');
             },
-            child: const Text('Về Trang chủ'),
+            child: const Text('Đã hiểu & Về Trang chủ'),
           ),
         ],
       ),
@@ -479,6 +540,30 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   },
           ),
         ),
+        if (_type == _PostType.found) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: AppColors.primary, size: 18),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Lưu ý: Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) kiểm chứng để bài viết được duyệt.',
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xFF1E3A8A)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 22),
         const _FieldLabel('Danh mục'),
         const SizedBox(height: 8),
