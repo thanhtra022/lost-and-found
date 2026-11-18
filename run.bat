@@ -63,6 +63,9 @@ set /p choice="Nhap lua chon (0-5): "
 
 if "%choice%"=="1" (
     cd /d "%BACKEND_DIR%"
+    if exist ".venv\Scripts\alembic.exe" (
+        .venv\Scripts\alembic.exe upgrade head
+    )
     if exist ".venv\Scripts\uvicorn.exe" (
         .venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000
     ) else (
@@ -85,14 +88,14 @@ if "%choice%"=="3" (
 )
 
 if "%choice%"=="4" (
-    start "Backend FastAPI" cmd /k "cd /d "%BACKEND_DIR%" && (if exist .venv\Scripts\uvicorn.exe (.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000) else (uvicorn app.main:app --reload --host 0.0.0.0 --port 8000))"
+    start "Backend FastAPI" cmd /k "cd /d "%BACKEND_DIR%" && (if exist .venv\Scripts\alembic.exe .venv\Scripts\alembic.exe upgrade head) && (if exist .venv\Scripts\uvicorn.exe (.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000) else (uvicorn app.main:app --reload --host 0.0.0.0 --port 8000))"
     timeout /t 2 >nul
     start "Flutter Web Chrome" cmd /k "cd /d "%MOBILE_DIR%" && flutter run -d chrome --dart-define=API_BASE_URL=http://%LAN_IP%:8000/api/v1"
     goto menu
 )
 
 if "%choice%"=="5" (
-    start "Backend FastAPI" cmd /k "cd /d "%BACKEND_DIR%" && (if exist .venv\Scripts\uvicorn.exe (.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000) else (uvicorn app.main:app --reload --host 0.0.0.0 --port 8000))"
+    start "Backend FastAPI" cmd /k "cd /d "%BACKEND_DIR%" && (if exist .venv\Scripts\alembic.exe .venv\Scripts\alembic.exe upgrade head) && (if exist .venv\Scripts\uvicorn.exe (.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000) else (uvicorn app.main:app --reload --host 0.0.0.0 --port 8000))"
     adb reverse tcp:8000 tcp:8000 >nul 2>nul
     timeout /t 2 >nul
     start "Flutter Mobile" cmd /k "cd /d "%MOBILE_DIR%" && flutter run --dart-define=API_BASE_URL=http://%LAN_IP%:8000/api/v1"
