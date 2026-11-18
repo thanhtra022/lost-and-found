@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/image_upload_picker.dart';
 import '../../../auth/presentation/auth_notifier.dart';
 import '../../../posts/presentation/screens/post_detail_screen.dart';
 
@@ -17,6 +18,8 @@ class CreateClaimScreen extends ConsumerStatefulWidget {
 class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
   final _formKey = GlobalKey<FormState>();
   final _descController = TextEditingController();
+  List<UploadedImageData> _images = [];
+  bool _isUploadingImage = false;
   bool _committed = false;
   bool _submitting = false;
 
@@ -28,15 +31,30 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
 
   Future<void> _submitClaim() async {
     if (!_formKey.currentState!.validate() || !_committed) return;
+    if (_isUploadingImage) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng đợi ảnh tải lên hoàn tất'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _submitting = true);
     try {
+      final evidenceImages = _images.asMap().entries.map((e) => {
+        'url': e.value.url,
+        'public_id': e.value.publicId,
+        'sort_order': e.key,
+      }).toList();
+
       await ref.read(dioClientProvider).dio.post(
         '/claims',
         data: {
           'post_id': widget.postId,
           'description': _descController.text.trim(),
-          'evidence_images': [],
+          'evidence_images': evidenceImages,
         },
       );
       if (mounted) {
@@ -264,6 +282,34 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              const Row(
+                children: [
+                  Icon(Icons.photo_library_outlined, size: 18, color: AppColors.primary),
+                  SizedBox(width: 6),
+                  Text(
+                    'Ảnh minh chứng sở hữu (tùy chọn)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tải lên tối đa 4 ảnh (Thẻ SV, CCCD, hóa đơn mua hàng, ảnh chụp cùng món đồ...) để Admin dễ dàng xác minh hơn.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              ImageUploadPicker(
+                key: ValueKey('claim_picker_${_images.length}_${_images.map((e) => e.url).join()}'),
+                maxImages: 4,
+                initialImages: _images,
+                onImagesChanged: (images) {
+                  if (mounted) setState(() => _images = images);
+                },
+                onUploadStateChanged: (uploading) {
+                  if (mounted) setState(() => _isUploadingImage = uploading);
+                },
+              ),
+              const SizedBox(height: 20),
               CheckboxListTile(
                 value: _committed,
                 onChanged: (val) => setState(() => _committed = val ?? false),
@@ -276,13 +322,22 @@ class _CreateClaimScreenState extends ConsumerState<CreateClaimScreen> {
               ),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: _committed && !_submitting ? _submitClaim : null,
+                onPressed: _committed && !_submitting && !_isUploadingImage ? _submitClaim : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: _submitting
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                child: _submitting || _isUploadingImage
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
+                          if (_isUploadingImage) ...[
+                            const SizedBox(width: 10),
+                            const Text('Đang tải ảnh lên...', style: TextStyle(color: Colors.white, fontSize: 14)),
+                          ],
+                        ],
+                      )
                     : const Text('Gửi yêu cầu nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
               ),
             ],
