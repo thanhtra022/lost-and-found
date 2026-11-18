@@ -188,8 +188,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       _showMessage('Vui lòng chọn danh mục và vị trí trong trường.');
       return;
     }
-    if (_images.isEmpty) {
-      _showMessage('Vui lòng đính kèm ít nhất một ảnh minh chứng.');
+    if (_type == _PostType.found && _images.isEmpty) {
+      _showMessage('Tin nhặt được đồ bắt buộc đính kèm ít nhất một ảnh minh chứng.');
       return;
     }
 
@@ -705,16 +705,32 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         const SizedBox(height: 18),
         Row(
           children: [
-            const Expanded(child: _FieldLabel('Ảnh minh chứng')),
+            Expanded(
+              child: _FieldLabel(
+                _type == _PostType.found
+                    ? 'Ảnh minh chứng (bắt buộc)'
+                    : 'Ảnh minh chứng (tùy chọn)',
+              ),
+            ),
             Text(
-              '${_images.length}/4 · Bắt buộc ít nhất 1 ảnh',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              _type == _PostType.found
+                  ? '${_images.length}/4 · Bắt buộc ít nhất 1 ảnh'
+                  : '${_images.length}/4 · Tùy chọn',
+              style: TextStyle(
+                color: _type == _PostType.found && _images.isEmpty ? const Color(0xFFD97706) : AppColors.textSecondary,
                 fontSize: 12,
+                fontWeight: _type == _PostType.found ? FontWeight.w500 : FontWeight.normal,
               ),
             ),
           ],
         ),
+        if (_type == _PostType.lost) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Nếu không có ảnh thực tế, bạn có thể tải ảnh mẫu sản phẩm cùng loại trên mạng hoặc để trống (hệ thống sẽ tự gán biểu tượng theo danh mục).',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+          ),
+        ],
         const SizedBox(height: 10),
         ImageUploadPicker(
           key: ValueKey('picker_${_images.length}_${_images.map((e) => e.url).join()}'),
