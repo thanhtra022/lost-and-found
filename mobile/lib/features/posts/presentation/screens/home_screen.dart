@@ -7,6 +7,7 @@ import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/domain/user_model.dart';
 import '../../../auth/presentation/auth_notifier.dart';
+import '../../../notifications/presentation/notifications_notifier.dart';
 import '../posts_notifier.dart';
 import '../posts_state.dart';
 import '../widgets/post_card.dart';
@@ -59,6 +60,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ref.read(postsNotifierProvider.notifier).fetchPosts(refresh: false);
       }
     });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(notificationsNotifierProvider.notifier).fetchUnreadCount();
+    });
   }
 
   @override
@@ -74,6 +79,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Widget build(BuildContext context) {
     final state = ref.watch(postsNotifierProvider);
     final authState = ref.watch(authNotifierProvider);
+    final notifState = ref.watch(notificationsNotifierProvider);
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -84,9 +90,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.notifications_none),
+            icon: notifState.unreadCount > 0
+                ? Badge.count(
+                    count: notifState.unreadCount,
+                    backgroundColor: AppColors.error,
+                    child: const Icon(Icons.notifications_outlined),
+                  )
+                : const Icon(Icons.notifications_none),
             tooltip: 'Thông báo',
-            onPressed: () => context.push('/notifications'),
+            onPressed: () async {
+              await context.push('/notifications');
+              if (mounted) {
+                ref.read(notificationsNotifierProvider.notifier).fetchUnreadCount();
+              }
+            },
           ),
           if (!authState.isAuthenticated)
             TextButton.icon(
