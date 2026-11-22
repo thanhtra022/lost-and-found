@@ -46,6 +46,7 @@ def test_admin_statistics_endpoint():
     assert res.total_lost == 6
     assert res.total_found == 4
     assert res.total_resolved == 3
+    assert res.active_posts == 6
     assert res.resolved_rate == 30.0
     assert len(res.top_locations) == 2
     assert len(res.by_status) == 2

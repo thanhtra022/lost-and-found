@@ -81,6 +81,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         backgroundColor: Colors.white,
         foregroundColor: AppColors.primary,
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Làm mới dữ liệu',
+            onPressed: () => setState(() {}),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -410,6 +417,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             visualDensity: VisualDensity.compact,
                           ),
+                        ),
+                        IconButton(
+                          onPressed: () => _confirmDeletePostAdmin(postId, title),
+                          icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+                          tooltip: 'Xóa bài viết',
+                          visualDensity: VisualDensity.compact,
                         ),
                         const Spacer(),
                         OutlinedButton(
@@ -1108,6 +1121,51 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Lỗi xử lý bài viết: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
+  void _confirmDeletePostAdmin(int postId, String title) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Quản trị viên xóa bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('Bạn có chắc chắn muốn xóa bài viết "$title" khỏi hệ thống?\n\nThao tác này sẽ xóa vĩnh viễn bài đăng và ảnh liên quan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _deletePostAdmin(postId);
+            },
+            child: const Text('Xóa bài', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deletePostAdmin(int postId) async {
+    try {
+      await ref.read(dioClientProvider).dio.delete('/admin/posts/$postId');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã xóa bài viết #$postId thành công'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xóa bài viết: $e'), backgroundColor: AppColors.error),
         );
       }
     }
@@ -2090,6 +2148,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         final totalLost = stats['total_lost'] ?? 0;
         final totalFound = stats['total_found'] ?? 0;
         final totalResolved = stats['total_resolved'] ?? 0;
+        final totalPending = stats['total_pending'] ?? 0;
+        final activePosts = stats['active_posts'] ?? 0;
+        final handoverPending = stats['total_handover_pending'] ?? 0;
         final totalUsers = stats['total_users'] ?? 0;
         final totalClaims = stats['total_claims'] ?? 0;
         final resolvedRate = stats['resolved_rate'] ?? 0.0;
@@ -2105,7 +2166,50 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Chỉ số Hoạt động Hệ thống',
+                  'Hiện hành',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                ),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _buildKpiCard(
+                      title: 'Đang tìm kiếm',
+                      value: '$activePosts',
+                      subtitle: 'Trên bảng tin',
+                      icon: Icons.search,
+                      color: AppColors.primary,
+                    ),
+                    _buildKpiCard(
+                      title: 'Chờ duyệt',
+                      value: '$totalPending',
+                      subtitle: 'Cần xử lý',
+                      icon: Icons.hourglass_top_rounded,
+                      color: Colors.orange,
+                    ),
+                    _buildKpiCard(
+                      title: 'Chờ trao trả',
+                      value: '$handoverPending',
+                      subtitle: 'Chờ nhận đồ',
+                      icon: Icons.handshake_outlined,
+                      color: const Color(0xFFD97706),
+                    ),
+                    _buildKpiCard(
+                      title: 'Tỷ lệ trao trả',
+                      value: '$resolvedRate%',
+                      subtitle: '$totalResolved đã trả',
+                      icon: Icons.task_alt,
+                      color: Colors.green,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Lũy kế',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
@@ -2126,29 +2230,29 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     _buildKpiCard(
                       title: 'Đã trao trả',
                       value: '$totalResolved',
-                      subtitle: 'Tỷ lệ: $resolvedRate%',
-                      icon: Icons.task_alt,
-                      color: Colors.green,
+                      subtitle: 'Đã hoàn tất',
+                      icon: Icons.check_circle_outline,
+                      color: Colors.teal,
                     ),
                     _buildKpiCard(
                       title: 'Người dùng',
                       value: '$totalUsers',
-                      subtitle: 'Tài khoản trường',
+                      subtitle: 'Tài khoản',
                       icon: Icons.group_outlined,
                       color: Colors.purple,
                     ),
                     _buildKpiCard(
-                      title: 'Yêu cầu nhận đồ',
+                      title: 'Yêu cầu nhận',
                       value: '$totalClaims',
                       subtitle: 'Đơn đối soát',
                       icon: Icons.assignment_turned_in_outlined,
-                      color: Colors.orange,
+                      color: Colors.indigo,
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Thống kê theo Trạng thái bài đăng',
+                  'Theo trạng thái',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
@@ -2208,7 +2312,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Thống kê theo Danh mục đồ vật',
+                  'Theo danh mục',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
@@ -2250,7 +2354,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Thống kê theo Địa điểm trong trường',
+                  'Theo địa điểm',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),

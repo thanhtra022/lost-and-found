@@ -137,10 +137,43 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               if (!mounted) return;
               res.when(
                 success: (_) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Đã đóng tin thành công'), backgroundColor: AppColors.success),
-                  );
                   ref.invalidate(postDetailProvider(post.id));
+                  showDialog(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      title: const Row(
+                        children: [
+                          Icon(Icons.check_circle, color: AppColors.success),
+                          SizedBox(width: 8),
+                          Text('Đóng tin thành công', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                        ],
+                      ),
+                      content: const Text(
+                        'Bài viết của bạn đã được đóng và sẽ không nhận thêm yêu cầu nào nữa.',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx),
+                          child: const Text('Ở lại xem bài'),
+                        ),
+                        ElevatedButton.icon(
+                          icon: const Icon(Icons.arrow_back, size: 18),
+                          label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                          onPressed: () {
+                            Navigator.pop(dCtx);
+                            if (context.canPop()) {
+                              context.pop(true);
+                            } else {
+                              context.go('/home');
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  );
                 },
                 failure: (err) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -326,12 +359,19 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
-  void _confirmDeletePost(PostModel post) {
+  void _confirmDeletePost(PostModel post, {bool isAdmin = false}) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận xóa bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text('Bạn có chắc chắn muốn xóa bài viết "${post.title}"?\n\nHành động này không thể hoàn tác.'),
+        title: Text(
+          isAdmin ? 'Quản trị viên xóa bài viết' : 'Xác nhận xóa bài viết',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          isAdmin
+              ? 'Bạn đang thao tác với tư cách Quản trị viên.\n\nBạn có chắc chắn muốn xóa bài viết "${post.title}" khỏi hệ thống? Thao tác này sẽ xóa vĩnh viễn bài đăng và hình ảnh liên quan.'
+              : 'Bạn có chắc chắn muốn xóa bài viết "${post.title}"?\n\nHành động này không thể hoàn tác.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -408,6 +448,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ),
       data: (post) {
         final isOwner = post.isOwner || (currentUser != null && currentUser.id == post.userId);
+        final isAdmin = currentUser?.role == 'admin';
+        final canDelete = (isOwner || isAdmin) && !post.isResolved;
         final isLost = post.isLost;
         final hasImages = post.images.isNotEmpty;
 
@@ -430,13 +472,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
-              if (isOwner && !post.isResolved)
+              if (canDelete)
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.white),
-                  tooltip: 'Xóa bài viết',
-                  onPressed: () => _confirmDeletePost(post),
+                  tooltip: isAdmin && !isOwner ? 'Quản trị viên xóa bài' : 'Xóa bài viết',
+                  onPressed: () => _confirmDeletePost(post, isAdmin: isAdmin && !isOwner),
                 ),
-              if (!isOwner)
+              if (!isOwner && !isAdmin)
                 IconButton(
                   icon: const Icon(Icons.flag_outlined, color: Colors.white),
                   tooltip: 'Báo cáo bài viết',
@@ -844,30 +886,62 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     if (post.isResolved || post.status == 'resolved') {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, -2),
             ),
           ],
         ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Center(
-            child: Text(
-              'MÓN ĐỒ ĐÃ ĐƯỢC TRAO TRẢ',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_outline, size: 18, color: AppColors.success),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'ĐÃ TRAO TRẢ XONG',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.success),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop(true);
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ],
         ),
       );
     }
@@ -880,7 +954,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, -2),
             ),
@@ -920,30 +994,62 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     if (post.isClosed) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, -2),
             ),
           ],
         ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Center(
-            child: Text(
-              'BÀI VIẾT ĐÃ ĐÓNG',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline, size: 18, color: Color(0xFF64748B)),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'BÀI VIẾT ĐÃ ĐÓNG',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop(true);
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ],
         ),
       );
     }

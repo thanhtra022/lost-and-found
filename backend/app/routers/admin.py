@@ -278,6 +278,8 @@ class AdminStatisticsResponse(BaseModel):
     total_found: int
     total_resolved: int
     total_pending: int
+    active_posts: int = 0
+    total_handover_pending: int = 0
     total_users: int
     total_claims: int
     resolved_rate: float
@@ -329,6 +331,9 @@ def get_admin_statistics(
         StatusStat(status=row[0].value if hasattr(row[0], "value") else str(row[0]), count=row[1])
         for row in status_rows
     ]
+    status_counts = {s.status: s.count for s in by_status}
+    active_posts = status_counts.get("approved", 0)
+    total_handover_pending = status_counts.get("handover_pending", 0)
 
     # Thống kê theo danh mục (tổng, mất, nhặt)
     cat_rows = db.execute(
@@ -384,6 +389,8 @@ def get_admin_statistics(
         total_found=total_found,
         total_resolved=total_resolved,
         total_pending=total_pending,
+        active_posts=active_posts,
+        total_handover_pending=total_handover_pending,
         total_users=total_users,
         total_claims=total_claims,
         resolved_rate=resolved_rate,
