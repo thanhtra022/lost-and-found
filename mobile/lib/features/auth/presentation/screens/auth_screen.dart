@@ -444,50 +444,364 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   }
 
   void _showForgotPasswordDialog() {
-    final emailCtrl = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Quên mật khẩu'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Nhập email trường Cao Thắng để nhận mã OTP đặt lại mật khẩu:',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Email trường',
-                hintText: 'mssv@caothang.edu.vn',
+      barrierDismissible: false,
+      builder: (ctx) => _ForgotPasswordDialog(
+        initialEmail: _loginEmailController.text.trim(),
+        onSuccess: (email, newPassword) {
+          _loginEmailController.text = email;
+          _loginPasswordController.text = newPassword;
+        },
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends ConsumerStatefulWidget {
+  final String initialEmail;
+  final void Function(String email, String newPassword) onSuccess;
+
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.onSuccess,
+  });
+
+  @override
+  ConsumerState<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
+  int _step = 1; // 1: Nhập email, 2: Nhập OTP & mật khẩu mới
+  final _emailController = TextEditingController();
+  final _otpController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _formKeyStep1 = GlobalKey<FormState>();
+  final _formKeyStep2 = GlobalKey<FormState>();
+
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _isLoading = false;
+  String? _errorMessage;
+  int _countdown = 60;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail.isNotEmpty) {
+      _emailController.text = widget.initialEmail;
+    }
+  }
+
+  void _startCountdown() {
+    setState(() => _countdown = 60);
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_countdown > 0) {
+        setState(() => _countdown--);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _emailController.dispose();
+    _otpController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  String? _validateEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Vui lòng nhập email trường';
+    }
+    final email = value.trim().toLowerCase();
+    if (!email.endsWith('@caothang.edu.vn')) {
+      return 'Email phải có đuôi @caothang.edu.vn';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Vui lòng nhập mật khẩu';
+    }
+    if (value.length < 8) {
+      return 'Mật khẩu phải từ 8 ký tự trở lên';
+    }
+    if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
+      return 'Mật khẩu phải chứa cả chữ và số';
+    }
+    return null;
+  }
+
+  Future<void> _handleSendOtp() async {
+    if (!_formKeyStep1.currentState!.validate()) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final email = _emailController.text.trim();
+    final result = await ref.read(authRepositoryProvider).forgotPassword(email: email);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    result.when(
+      success: (msg) {
+        setState(() {
+          _step = 2;
+          _errorMessage = null;
+        });
+        _startCountdown();
+      },
+      failure: (error) {
+        setState(() => _errorMessage = error.message);
+      },
+    );
+  }
+
+  Future<void> _handleResetPassword() async {
+    if (!_formKeyStep2.currentState!.validate()) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final email = _emailController.text.trim();
+    final code = _otpController.text.trim();
+    final newPassword = _newPasswordController.text;
+
+    // Bước 1: Xác thực mã OTP nhận reset_token
+    final verifyResult = await ref.read(authRepositoryProvider).verifyResetCode(
+          email: email,
+          code: code,
+        );
+
+    if (!mounted) return;
+
+    await verifyResult.when(
+      success: (resetToken) async {
+        // Bước 2: Đặt lại mật khẩu với reset_token
+        final resetResult = await ref.read(authRepositoryProvider).resetPassword(
+              resetToken: resetToken,
+              newPassword: newPassword,
+            );
+
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+
+        resetResult.when(
+          success: (msg) {
+            Navigator.pop(context);
+            widget.onSuccess(email, newPassword);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.'),
+                backgroundColor: AppColors.success,
               ),
-            ),
-          ],
+            );
+          },
+          failure: (error) {
+            setState(() => _errorMessage = error.message);
+          },
+        );
+      },
+      failure: (error) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = error.message;
+        });
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_step == 1) {
+      return AlertDialog(
+        title: const Text('Quên mật khẩu', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Form(
+          key: _formKeyStep1,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Nhập email trường Cao Thắng để nhận mã OTP đặt lại mật khẩu:',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                validator: _validateEmail,
+                decoration: const InputDecoration(
+                  labelText: 'Email trường',
+                  hintText: 'mssv@caothang.edu.vn',
+                  prefixIcon: Icon(Icons.email_outlined),
+                ),
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: AppColors.error, fontSize: 13),
+                ),
+              ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: _isLoading ? null : () => Navigator.pop(context),
             child: const Text('Hủy'),
           ),
           ElevatedButton(
-            onPressed: () async {
-              final email = emailCtrl.text.trim();
-              if (email.isNotEmpty) {
-                await ref.read(authRepositoryProvider).forgotPassword(email: email);
-                if (mounted) {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Nếu email hợp lệ, mã OTP đã được gửi')),
-                  );
-                }
-              }
-            },
-            child: const Text('Gửi mã OTP'),
+            onPressed: _isLoading ? null : _handleSendOtp,
+            child: _isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  )
+                : const Text('Gửi mã OTP'),
           ),
         ],
+      );
+    }
+
+    // Step 2: Nhập mã OTP và Mật khẩu mới
+    return AlertDialog(
+      title: const Text('Đặt lại mật khẩu', style: TextStyle(fontWeight: FontWeight.bold)),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKeyStep2,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Mã OTP 6 số đã được gửi tới:\n${_emailController.text}',
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 18, letterSpacing: 6, fontWeight: FontWeight.bold),
+                  validator: (v) {
+                    if (v == null || v.trim().length != 6) {
+                      return 'Vui lòng nhập đủ 6 chữ số OTP';
+                    }
+                    return null;
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Mã OTP 6 số',
+                    hintText: '123456',
+                    counterText: '',
+                    prefixIcon: Icon(Icons.lock_clock_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _newPasswordController,
+                  obscureText: _obscureNewPassword,
+                  validator: _validatePassword,
+                  decoration: InputDecoration(
+                    labelText: 'Mật khẩu mới (≥ 8 ký tự, chữ & số)',
+                    hintText: 'Nhập mật khẩu mới',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureNewPassword ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: _obscureConfirmPassword,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) {
+                      return 'Vui lòng xác nhận mật khẩu';
+                    }
+                    if (v != _newPasswordController.text) {
+                      return 'Mật khẩu xác nhận không khớp';
+                    }
+                    return null;
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Xác nhận mật khẩu mới',
+                    hintText: 'Nhập lại mật khẩu mới',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureConfirmPassword ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _countdown > 0
+                        ? Text(
+                            'Gửi lại mã sau ${_countdown}s',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          )
+                        : TextButton(
+                            onPressed: _isLoading ? null : _handleSendOtp,
+                            child: const Text('Gửi lại mã OTP', style: TextStyle(fontSize: 12)),
+                          ),
+                  ],
+                ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 13),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading
+              ? null
+              : () {
+                  setState(() {
+                    _step = 1;
+                    _errorMessage = null;
+                  });
+                },
+          child: const Text('Quay lại'),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _handleResetPassword,
+          child: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+              : const Text('Xác nhận đổi'),
+        ),
+      ],
     );
   }
 }
