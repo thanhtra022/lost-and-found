@@ -169,15 +169,26 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     );
     if (selectedTime == null || !mounted) return;
 
-    setState(() {
-      _eventTime = DateTime(
-        _eventTime.year,
-        _eventTime.month,
-        _eventTime.day,
-        selectedTime.hour,
-        selectedTime.minute,
+    final selectedDateTime = DateTime(
+      _eventTime.year,
+      _eventTime.month,
+      _eventTime.day,
+      selectedTime.hour,
+      selectedTime.minute,
+    );
+
+    final now = DateTime.now();
+
+    if (selectedDateTime.isAfter(now)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể chọn giờ vượt quá thời gian hiện tại'),
+        ),
       );
-    });
+      return;
+    }
+
+    setState(() => _eventTime = selectedDateTime);
   }
 
   Future<void> _submit() async {
@@ -189,7 +200,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       return;
     }
     if (_type == _PostType.found && _images.isEmpty) {
-      _showMessage('Tin nhặt được đồ bắt buộc đính kèm ít nhất một ảnh minh chứng.');
+      _showMessage(
+          'Tin nhặt được đồ bắt buộc đính kèm ít nhất một ảnh minh chứng.');
+      return;
+    }
+    if (_eventTime.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thời gian xảy ra sự việc không hợp lệ')),
+      );
       return;
     }
 
@@ -214,7 +232,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             locationId: _locationId!,
             eventTime: _eventTime,
             contactPhone: _phoneController.text,
-            secretDetails: _type == _PostType.found ? _secretDetailsController.text.trim() : null,
+            secretDetails: _type == _PostType.found
+                ? _secretDetailsController.text.trim()
+                : null,
             images: imagePayload,
           );
 
@@ -239,7 +259,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             locationId: _locationId!,
             eventTime: _eventTime,
             contactPhone: _phoneController.text,
-            secretDetails: _type == _PostType.found ? _secretDetailsController.text.trim() : null,
+            secretDetails: _type == _PostType.found
+                ? _secretDetailsController.text.trim()
+                : null,
             images: imagePayload,
           );
 
@@ -259,7 +281,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 44),
+        icon:
+            const Icon(Icons.check_circle, color: AppColors.success, size: 44),
         title: const Text('Cập nhật tin thành công'),
         content: const Text(
           'Bài viết đã được cập nhật thành công!\n\nNếu bài viết trước đó đã được duyệt, bài sẽ được chuyển về trạng thái "Chờ duyệt" để quản trị viên kiểm tra lại nội dung mới.',
@@ -291,7 +314,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: AppColors.success, size: 48),
+        icon:
+            const Icon(Icons.check_circle, color: AppColors.success, size: 48),
         title: Text(
           isFound ? 'Gửi tin nhặt đồ thành công' : 'Đăng tin thành công',
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -307,7 +331,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     ? 'Bài viết đã được gửi và đang chờ Admin duyệt.'
                     : 'Bài viết đã gửi và đang chờ Admin duyệt.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                style: const TextStyle(
+                    fontSize: 14, color: AppColors.textSecondary),
               ),
               if (isFound) ...[
                 const SizedBox(height: 14),
@@ -323,18 +348,25 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.location_on, color: AppColors.primary, size: 18),
+                          Icon(Icons.location_on,
+                              color: AppColors.primary, size: 18),
                           SizedBox(width: 6),
                           Text(
                             'Lưu ý quan trọng:',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: AppColors.primary),
                           ),
                         ],
                       ),
                       SizedBox(height: 6),
                       Text(
                         'Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) để kiểm chứng thì bài viết mới được duyệt nhé.',
-                        style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF1E3A8A)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            height: 1.4,
+                            color: Color(0xFF1E3A8A)),
                       ),
                       SizedBox(height: 8),
                       Row(
@@ -344,7 +376,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           Expanded(
                             child: Text(
                               'Hoàn tất trao trả sẽ được cộng +10 điểm uy tín!',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFB45309)),
                             ),
                           ),
                         ],
@@ -398,7 +433,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
 
-    if (!_hasInitializedPhone && user?.phone != null && user!.phone!.trim().isNotEmpty) {
+    if (!_hasInitializedPhone &&
+        user?.phone != null &&
+        user!.phone!.trim().isNotEmpty) {
       _phoneController.text = user.phone!.trim();
       _hasInitializedPhone = true;
     }
@@ -413,9 +450,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.login_outlined, size: 64, color: AppColors.primary),
+                const Icon(Icons.login_outlined,
+                    size: 64, color: AppColors.primary),
                 const SizedBox(height: 16),
-                const Text('Yêu cầu đăng nhập', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const Text('Yêu cầu đăng nhập',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 const SizedBox(height: 8),
                 const Text(
                   'Vui lòng đăng nhập tài khoản Sinh viên để đăng tin báo mất hoặc nhặt được đồ.',
@@ -444,9 +484,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.admin_panel_settings, size: 64, color: Colors.orange),
+                const Icon(Icons.admin_panel_settings,
+                    size: 64, color: Colors.orange),
                 const SizedBox(height: 16),
-                const Text('Không khả dụng cho Quản trị viên', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const Text('Không khả dụng cho Quản trị viên',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 const SizedBox(height: 8),
                 const Text(
                   'Chỉ tài khoản Sinh viên mới có quyền đăng tin báo mất / nhặt đồ.\nQuản trị viên thực hiện duyệt tin tại Cổng quản trị.',
@@ -481,7 +524,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           child: AbsorbPointer(
                             absorbing: _isSubmitting,
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 12, 20, 24),
                               child: _buildForm(),
                             ),
                           ),
@@ -501,7 +545,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 44, color: AppColors.error),
+            const Icon(Icons.cloud_off_outlined,
+                size: 44, color: AppColors.error),
             const SizedBox(height: 12),
             Text(_optionsError!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -562,7 +607,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 Expanded(
                   child: Text(
                     'Lưu ý: Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) kiểm chứng để bài viết được duyệt.',
-                    style: TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xFF1E3A8A)),
+                    style: TextStyle(
+                        fontSize: 12.5, height: 1.35, color: Color(0xFF1E3A8A)),
                   ),
                 ),
               ],
@@ -581,9 +627,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     value: category.id,
                     child: Row(
                       children: [
-                        Icon(CategoryIconHelper.getIcon(category.icon), size: 18, color: AppColors.primary),
+                        Icon(CategoryIconHelper.getIcon(category.icon),
+                            size: 18, color: AppColors.primary),
                         const SizedBox(width: 10),
-                        Expanded(child: Text(category.name, overflow: TextOverflow.ellipsis)),
+                        Expanded(
+                            child: Text(category.name,
+                                overflow: TextOverflow.ellipsis)),
                       ],
                     ),
                   ))
@@ -640,7 +689,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           textCapitalization: TextCapitalization.sentences,
           maxLength: 150,
           decoration: _inputDecoration(
-            _type == _PostType.lost ? 'Ví dụ: Mất ví màu đen' : 'Ví dụ: Nhặt được ví màu đen',
+            _type == _PostType.lost
+                ? 'Ví dụ: Mất ví màu đen'
+                : 'Ví dụ: Nhặt được ví màu đen',
           ),
           validator: (value) {
             final title = value?.trim() ?? '';
@@ -680,7 +731,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           const SizedBox(height: 4),
           const Text(
             'Nhập các chi tiết đặc biệt để Admin đối chiếu khi có người nhận đồ (VD: vật phẩm bên trong ví, số seri, hình nền khóa điện thoại, vết trầy đặc biệt...). Thông tin này hoàn toàn ẩn trên bảng tin công khai.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+            style: TextStyle(
+                fontSize: 12, color: AppColors.textSecondary, height: 1.35),
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -717,9 +769,13 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   ? '${_images.length}/4 · Bắt buộc ít nhất 1 ảnh'
                   : '${_images.length}/4 · Tùy chọn',
               style: TextStyle(
-                color: _type == _PostType.found && _images.isEmpty ? const Color(0xFFD97706) : AppColors.textSecondary,
+                color: _type == _PostType.found && _images.isEmpty
+                    ? const Color(0xFFD97706)
+                    : AppColors.textSecondary,
                 fontSize: 12,
-                fontWeight: _type == _PostType.found ? FontWeight.w500 : FontWeight.normal,
+                fontWeight: _type == _PostType.found
+                    ? FontWeight.w500
+                    : FontWeight.normal,
               ),
             ),
           ],
@@ -728,12 +784,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           const SizedBox(height: 4),
           const Text(
             'Nếu không có ảnh thực tế, bạn có thể tải ảnh mẫu sản phẩm cùng loại trên mạng hoặc để trống (hệ thống sẽ tự gán biểu tượng theo danh mục).',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+            style: TextStyle(
+                fontSize: 12, color: AppColors.textSecondary, height: 1.3),
           ),
         ],
         const SizedBox(height: 10),
         ImageUploadPicker(
-          key: ValueKey('picker_${_images.length}_${_images.map((e) => e.url).join()}'),
+          key: ValueKey(
+              'picker_${_images.length}_${_images.map((e) => e.url).join()}'),
           maxImages: 4,
           initialImages: _images,
           onImagesChanged: (images) {
@@ -772,7 +830,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   strokeWidth: 2,
                 ),
               )
-            : Text(_isUploadingImage ? 'Đang tải ảnh...' : (widget.isEditing ? 'Lưu thay đổi' : 'Đăng tin')),
+            : Text(_isUploadingImage
+                ? 'Đang tải ảnh...'
+                : (widget.isEditing ? 'Lưu thay đổi' : 'Đăng tin')),
       ),
     );
   }
@@ -792,7 +852,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       ),
     );
   }
-
 }
 
 class _FieldLabel extends StatelessWidget {
