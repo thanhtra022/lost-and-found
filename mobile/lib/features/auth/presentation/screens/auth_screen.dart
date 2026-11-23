@@ -73,8 +73,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
       return 'Mật khẩu phải chứa cả chữ và số';
     }
+    if (value.contains(' ')) {
+    return 'Mật khẩu không được chứa dấu cách';
+  }
     return null;
   }
+
+  String? _validatePhone(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return null; // Cho phép bỏ trống
+  }
+
+  final phone = value.trim();
+  if (!RegExp(r'^0\d{9}$').hasMatch(phone)) {
+    return 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0';
+  }
+
+  return null;
+}
 
   void _showOtpBottomSheet(String email) {
     showModalBottomSheet(
@@ -394,6 +410,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             child: TextFormField(
               controller: _registerPhoneController,
               keyboardType: TextInputType.phone,
+              validator: _validatePhone,
               decoration: const InputDecoration(
                 hintText: 'Ví dụ: 0901234567',
                 prefixIcon: Icon(Icons.phone_outlined),

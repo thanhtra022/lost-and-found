@@ -1,4 +1,5 @@
 import re
+from pydantic import field_validator
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
@@ -12,6 +13,8 @@ def validate_password_strength(password: str) -> str:
         raise ValueError("Mật khẩu phải có tối thiểu 8 ký tự")
     if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
         raise ValueError("Mật khẩu phải chứa cả chữ và số")
+    if re.search(r"\s", password):
+        raise ValueError("Mật khẩu không được chứa khoảng trắng")
     return password
 
 
@@ -42,6 +45,15 @@ class UserRegisterRequest(BaseModel):
         v = v.strip()
         if len(v) < 2:
             raise ValueError("Họ và tên tối thiểu 2 ký tự")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+        if v and not re.fullmatch(r"0\d{9}", v):
+            raise ValueError("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0")
         return v
 
 
