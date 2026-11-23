@@ -222,6 +222,8 @@ class AuthService:
             raise NotFoundException(code="USER_NOT_FOUND", message="Người dùng không tồn tại hoặc đã bị khóa")
 
         EmailService.verify_otp(db, user, OtpPurpose.RESET_PASSWORD, req.code)
+        user.is_verified = True
+        db.commit()
 
         reset_token = create_reset_token(email=user.email)
         return ResetTokenResponse(reset_token=reset_token)
@@ -241,6 +243,7 @@ class AuthService:
             raise NotFoundException(code="USER_NOT_FOUND", message="Người dùng không tồn tại")
 
         user.password_hash = get_password_hash(req.new_password)
+        user.is_verified = True
 
         now = datetime.now(UTC)
         active_tokens = db.scalars(

@@ -154,6 +154,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  void clearOtpRequirement() {
+    state = state.copyWith(
+      requiresOtp: false,
+      pendingEmail: null,
+      errorMessage: null,
+    );
+  }
+
   Future<bool> resendOtp(String email) async {
     final result = await repository.resendVerification(email: email);
     return result.when(
