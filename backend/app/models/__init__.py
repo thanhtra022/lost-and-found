@@ -1,6 +1,7 @@
 from app.core.database import Base
 from app.models.category import Category
 from app.models.claim_request import ClaimRequest, ClaimStatus
+from app.models.comment_report import CommentReport
 from app.models.email_otp import EmailOtp, OtpPurpose
 from app.models.location import Location
 from app.models.notification import Notification
@@ -17,6 +18,7 @@ __all__ = [
     "Category",
     "ClaimRequest",
     "ClaimStatus",
+    "CommentReport",
     "EmailOtp",
     "Location",
     "Notification",

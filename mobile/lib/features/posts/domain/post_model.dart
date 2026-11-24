@@ -105,6 +105,7 @@ class PostModel {
   final bool isOwner;
   final bool isBookmarked;
   final bool hasClaimed;
+  final bool hasReported;
   final String? myClaimStatus;
   final String? rejectReason;
 
@@ -129,6 +130,7 @@ class PostModel {
     this.isOwner = false,
     this.isBookmarked = false,
     this.hasClaimed = false,
+    this.hasReported = false,
     this.myClaimStatus,
     this.rejectReason,
   });
@@ -164,6 +166,7 @@ class PostModel {
       isOwner: json['is_owner'] as bool? ?? false,
       isBookmarked: json['is_bookmarked'] as bool? ?? false,
       hasClaimed: json['has_claimed'] as bool? ?? false,
+      hasReported: json['has_reported'] as bool? ?? false,
       myClaimStatus: json['my_claim_status'] as String?,
       rejectReason: json['reject_reason'] as String?,
     );
@@ -172,6 +175,7 @@ class PostModel {
   PostModel copyWith({
     bool? isBookmarked,
     bool? hasClaimed,
+    bool? hasReported,
     String? myClaimStatus,
   }) {
     return PostModel(
@@ -195,6 +199,7 @@ class PostModel {
       isOwner: isOwner,
       isBookmarked: isBookmarked ?? this.isBookmarked,
       hasClaimed: hasClaimed ?? this.hasClaimed,
+      hasReported: hasReported ?? this.hasReported,
       myClaimStatus: myClaimStatus ?? this.myClaimStatus,
       rejectReason: rejectReason,
     );

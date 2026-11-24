@@ -9,6 +9,7 @@ from app.core.errors import (
 )
 from app.models.category import Category
 from app.models.claim_request import ClaimRequest, ClaimStatus
+from app.models.comment_report import CommentReport
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.post_bookmark import PostBookmark
@@ -166,6 +167,7 @@ class PostService:
 
         is_bookmarked = False
         has_claimed = False
+        has_reported = False
         my_claim_status = None
         if current_user is not None:
             bookmark_exists = db.scalar(
@@ -175,6 +177,14 @@ class PostService:
                 )
             )
             is_bookmarked = bookmark_exists is not None
+
+            report_exists = db.scalar(
+                select(PostReport.id).where(
+                    PostReport.user_id == current_user.id,
+                    PostReport.post_id == post.id,
+                )
+            )
+            has_reported = report_exists is not None
 
             existing_claim = db.scalar(
                 select(ClaimRequest).where(
@@ -197,6 +207,7 @@ class PostService:
             storage_note=post.storage_note,
             contact_phone=post.contact_phone,
             status=post.status,
+            report_count=post.report_count or 0,
             bumped_at=post.bumped_at,
             created_at=post.created_at,
             updated_at=post.updated_at,
@@ -208,6 +219,7 @@ class PostService:
             is_owner=is_owner,
             is_bookmarked=is_bookmarked,
             has_claimed=has_claimed,
+            has_reported=has_reported,
             my_claim_status=my_claim_status,
             reject_reason=post.reject_reason if (is_owner or is_admin) else None,
         )
@@ -486,13 +498,90 @@ class PostService:
         db.add(report)
 
         post.report_count = (post.report_count or 0) + 1
+        auto_hidden = False
         # SPEC §5: bài viết bị >= 3 report tự động ẩn về pending
         if post.report_count >= 3 and post.status == PostStatus.APPROVED:
             post.status = PostStatus.PENDING
             post.reject_reason = "Bài viết bị tạm ẩn do nhận nhiều báo cáo vi phạm từ người dùng"
+            auto_hidden = True
+
+        admin_ids = db.scalars(
+            select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+        ).all()
+        if isinstance(admin_ids, (list, tuple)):
+            for admin_id in admin_ids:
+                NotificationService.create(
+                    db,
+                    user_id=admin_id,
+                    type="post_reported",
+                    title="Bài viết tự động ẩn do nhiều báo cáo" if auto_hidden else "Có báo cáo vi phạm mới",
+                    body=(
+                        f"Bài '{post.title}' vừa nhận báo cáo ({req.reason.value}) từ {current_user.full_name}."
+                        + (" Bài viết đã tự động tạm ẩn." if auto_hidden else "")
+                    ),
+                    data={"post_id": post.id},
+                )
 
         db.commit()
         return {"message": "Đã gửi báo cáo vi phạm thành công. Cảm ơn đóng góp của bạn!"}
+
+    @staticmethod
+    def report_comment(
+        db: Session,
+        post_id: int,
+        comment_id: int,
+        req: ReportPostRequest,
+        current_user: User,
+    ) -> dict[str, str]:
+        comment = db.scalar(
+            select(PostComment).where(PostComment.id == comment_id, PostComment.post_id == post_id)
+        )
+        if not comment:
+            raise NotFoundException(code="COMMENT_NOT_FOUND", message="Không tìm thấy bình luận")
+
+        if comment.user_id == current_user.id:
+            raise BadRequestException(
+                code="CANNOT_REPORT_OWN_COMMENT",
+                message="Bạn không thể tự báo cáo bình luận của chính mình",
+            )
+
+        existing = db.scalar(
+            select(CommentReport.id).where(
+                CommentReport.comment_id == comment_id,
+                CommentReport.user_id == current_user.id,
+            )
+        )
+        if existing:
+            raise ConflictException(
+                code="COMMENT_REPORT_ALREADY_EXISTS",
+                message="Bạn đã gửi báo cáo cho bình luận này rồi",
+            )
+
+        report = CommentReport(
+            comment_id=comment_id,
+            user_id=current_user.id,
+            reason=req.reason,
+            detail=req.detail.strip() if req.detail else None,
+            status=ReportStatus.OPEN,
+        )
+        db.add(report)
+
+        admin_ids = db.scalars(
+            select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+        ).all()
+        if isinstance(admin_ids, (list, tuple)):
+            for admin_id in admin_ids:
+                NotificationService.create(
+                    db,
+                    user_id=admin_id,
+                    type="comment_reported",
+                    title="Có báo cáo bình luận vi phạm",
+                    body=f"{current_user.full_name} báo cáo bình luận '{comment.content[:60]}' ({req.reason.value}).",
+                    data={"post_id": post_id, "comment_id": comment_id},
+                )
+
+        db.commit()
+        return {"message": "Đã gửi báo cáo bình luận vi phạm. Cảm ơn đóng góp của bạn!"}
 
     @staticmethod
     def get_comments(db: Session, post_id: int, page: int = 1, limit: int = 50) -> list[CommentResponse]:

@@ -197,6 +197,19 @@ def delete_post_comment(
     return PostService.delete_comment(db=db, comment_id=comment_id, current_user=current_user)
 
 
+@router.post("/{id}/comments/{comment_id}/report")
+def report_post_comment(
+    id: int,
+    comment_id: int,
+    req: ReportPostRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return PostService.report_comment(
+        db=db, post_id=id, comment_id=comment_id, req=req, current_user=current_user
+    )
+
+
 @router.post("/{id}/bookmark", response_model=BookmarkToggleResponse)
 def toggle_bookmark(
     id: int,

@@ -11,6 +11,7 @@ from app.models.category import Category
 from app.models.claim_request import ClaimRequest
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
+from app.models.post_report import ReportStatus
 from app.models.user import User
 from app.schemas.auth import UserResponse
 from app.schemas.master import (
@@ -22,10 +23,15 @@ from app.schemas.master import (
     UpdateLocationRequest,
 )
 from app.schemas.post import (
+    HandleCommentReportRequest,
+    HandleReportRequest,
+    PaginatedAdminCommentReportsResponse,
+    PaginatedAdminReportsResponse,
     PaginatedPostsResponse,
     PostDetailResponse,
     PostListItemResponse,
 )
+from app.services.admin_report_service import AdminReportService
 from app.services.notification_service import NotificationService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -200,6 +206,48 @@ def delete_post_as_admin(
     db.delete(post)
     db.commit()
     return {"message": "Đã xóa bài viết thành công"}
+
+
+@router.get("/reports", response_model=PaginatedAdminReportsResponse)
+def get_post_reports(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    status: ReportStatus | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> PaginatedAdminReportsResponse:
+    return AdminReportService.list_reports(db=db, status=status, page=page, limit=limit)
+
+
+@router.patch("/reports/{report_id}/handle")
+def handle_post_report(
+    report_id: int,
+    req: HandleReportRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return AdminReportService.handle_report(db=db, report_id=report_id, req=req)
+
+
+@router.get("/comment-reports", response_model=PaginatedAdminCommentReportsResponse)
+def get_comment_reports(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    status: ReportStatus | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+) -> PaginatedAdminCommentReportsResponse:
+    return AdminReportService.list_comment_reports(db=db, status=status, page=page, limit=limit)
+
+
+@router.patch("/comment-reports/{report_id}/handle")
+def handle_comment_report(
+    report_id: int,
+    req: HandleCommentReportRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return AdminReportService.handle_comment_report(db=db, report_id=report_id, req=req)
 
 
 @router.get("/users", response_model=list[UserResponse])

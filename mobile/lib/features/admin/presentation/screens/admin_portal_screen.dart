@@ -19,11 +19,29 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   late TabController _tabController;
   int _masterSegment = 0;
   int _claimFilterIndex = 0;
+  String? _reportStatusFilter = 'open';
+  int _reportTargetSegment = 0; // 0: Bài viết, 1: Bình luận
+  int _openReportCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
+    _loadOpenReportCount();
+  }
+
+  Future<void> _loadOpenReportCount() async {
+    try {
+      final dio = ref.read(dioClientProvider).dio;
+      final res = await Future.wait([
+        dio.get('/admin/reports', queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
+        dio.get('/admin/comment-reports', queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
+      ]);
+      if (!mounted) return;
+      final postOpen = (res[0].data?['open_count'] as int?) ?? 0;
+      final commentOpen = (res[1].data?['open_count'] as int?) ?? 0;
+      setState(() => _openReportCount = postOpen + commentOpen);
+    } catch (_) {}
   }
 
   @override
@@ -85,7 +103,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Làm mới dữ liệu',
-            onPressed: () => setState(() {}),
+            onPressed: () {
+              _loadOpenReportCount();
+              setState(() {});
+            },
           ),
         ],
         bottom: TabBar(
@@ -98,12 +119,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          tabs: const [
-            Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
-            Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
-            Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
-            Tab(icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
-            Tab(icon: Icon(Icons.bar_chart_outlined), text: 'Thống kê'),
+          tabs: [
+            const Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
+            Tab(
+              icon: _openReportCount > 0
+                  ? Badge(
+                      label: Text('$_openReportCount', style: const TextStyle(fontSize: 10)),
+                      backgroundColor: AppColors.error,
+                      child: const Icon(Icons.flag_outlined),
+                    )
+                  : const Icon(Icons.flag_outlined),
+              text: _openReportCount > 0 ? 'Tin vi phạm ($_openReportCount)' : 'Tin vi phạm',
+            ),
+            const Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
+            const Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
+            const Tab(icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
+            const Tab(icon: Icon(Icons.bar_chart_outlined), text: 'Thống kê'),
           ],
         ),
       ),
@@ -111,6 +142,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         controller: _tabController,
         children: [
           _buildPendingPostsTab(),
+          _buildReportsTab(),
           _buildClaimsTab(),
           _buildUsersTab(),
           _buildMasterDataTab(),
@@ -222,6 +254,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             final images = (item['images'] as List<dynamic>?) ?? [];
             final firstImage = images.isNotEmpty ? (images[0]['url'] as String?) : null;
             final contactPhone = (item['contact_phone'] as String?)?.trim();
+            final reportCount = (item['report_count'] as int?) ?? 0;
             final createdAtStr = item['created_at'] as String?;
 
             String formattedTime = '';
@@ -264,6 +297,31 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             ),
                           ),
                         ),
+                        if (reportCount > 0) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.flag, size: 12, color: AppColors.error),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'Bị báo cáo ($reportCount)',
+                                  style: const TextStyle(
+                                    color: AppColors.error,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         Icon(CategoryIconHelper.getIcon(categoryIcon), size: 14, color: AppColors.textSecondary),
                         const SizedBox(width: 4),
@@ -2442,5 +2500,581 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         ],
       ),
     );
+  }
+
+  String _reportReasonLabel(String reason) {
+    switch (reason) {
+      case 'spam':
+        return 'Spam / Quảng cáo';
+      case 'scam':
+        return 'Lừa đảo';
+      case 'sensitive':
+        return 'Nhạy cảm';
+      default:
+        return 'Khác';
+    }
+  }
+
+  (String, Color) _reportStatusMeta(String status) {
+    switch (status) {
+      case 'reviewed':
+        return ('Đã xử lý', AppColors.success);
+      case 'dismissed':
+        return ('Đã bỏ qua', const Color(0xFF64748B));
+      default:
+        return ('Chờ xử lý', AppColors.warning);
+    }
+  }
+
+  (String, Color) _postStatusMeta(String status) {
+    switch (status) {
+      case 'approved':
+        return ('Đang hiển thị', AppColors.success);
+      case 'pending':
+        return ('Chờ duyệt', AppColors.warning);
+      case 'rejected':
+        return ('Đã bị ẩn', AppColors.error);
+      case 'handover_pending':
+        return ('Đang trao trả', AppColors.primary);
+      case 'resolved':
+        return ('Đã trao trả', AppColors.success);
+      case 'closed':
+        return ('Đã đóng', const Color(0xFF64748B));
+      case 'archived':
+        return ('Đã lưu trữ', const Color(0xFF64748B));
+      default:
+        return (status, const Color(0xFF64748B));
+    }
+  }
+
+  Widget _buildReportsTab() {
+    final filterOptions = <(String?, String)>[
+      ('open', 'Chờ xử lý'),
+      ('reviewed', 'Đã xử lý'),
+      ('dismissed', 'Đã bỏ qua'),
+      (null, 'Tất cả'),
+    ];
+    final isCommentMode = _reportTargetSegment == 1;
+    final endpoint = isCommentMode ? '/admin/comment-reports' : '/admin/reports';
+
+    return Column(
+      children: [
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment<int>(value: 0, icon: Icon(Icons.article_outlined, size: 16), label: Text('Bài viết')),
+                  ButtonSegment<int>(value: 1, icon: Icon(Icons.comment_outlined, size: 16), label: Text('Bình luận')),
+                ],
+                selected: {_reportTargetSegment},
+                onSelectionChanged: (s) => setState(() => _reportTargetSegment = s.first),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: filterOptions.map((opt) {
+                    final selected = _reportStatusFilter == opt.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(opt.$2),
+                        selected: selected,
+                        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+                        labelStyle: TextStyle(
+                          color: selected ? AppColors.primary : const Color(0xFF475569),
+                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                          fontSize: 12,
+                        ),
+                        onSelected: (_) => setState(() => _reportStatusFilter = opt.$1),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: FutureBuilder(
+            future: ref.read(dioClientProvider).dio.get(
+              endpoint,
+              queryParameters: {
+                if (_reportStatusFilter != null) 'status': _reportStatusFilter,
+                'page': 1,
+                'limit': 50,
+              },
+            ),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm', snapshot.error, () => setState(() {}));
+              }
+              final data = snapshot.data?.data as Map<String, dynamic>?;
+              final items = (data?['items'] as List<dynamic>?) ?? [];
+              if (items.isEmpty) {
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    await _loadOpenReportCount();
+                    if (mounted) setState(() {});
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: 360,
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.verified_user_outlined, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                              const SizedBox(height: 12),
+                              Text(
+                                isCommentMode ? 'Không có báo cáo bình luận nào' : 'Không có báo cáo bài viết nào',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Kéo xuống để làm mới dữ liệu',
+                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return RefreshIndicator(
+                onRefresh: () async {
+                  await _loadOpenReportCount();
+                  if (mounted) setState(() {});
+                },
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index] as Map<String, dynamic>;
+                    return isCommentMode
+                        ? _buildCommentReportCard(item)
+                        : _buildPostReportCard(item);
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPostReportCard(Map<String, dynamic> item) {
+    final reportId = item['id'] as int;
+    final postId = item['post_id'] as int;
+    final reason = (item['reason'] as String?) ?? 'other';
+    final detail = (item['detail'] as String?)?.trim();
+    final status = (item['status'] as String?) ?? 'open';
+    final createdAtStr = item['created_at'] as String?;
+    final post = item['post'] as Map<String, dynamic>?;
+    final postTitle = (post?['title'] as String?) ?? 'Bài viết #$postId';
+    final postStatus = (post?['status'] as String?) ?? '';
+    final reportCount = (post?['report_count'] as int?) ?? 0;
+    final postAuthor = post?['author'] as Map<String, dynamic>?;
+    final authorId = postAuthor?['id'] as int?;
+    final authorName = (postAuthor?['full_name'] as String?) ?? 'Người đăng';
+    final authorActive = (postAuthor?['is_active'] as bool?) ?? true;
+    final reporter = item['reporter'] as Map<String, dynamic>?;
+    final reporterName = (reporter?['full_name'] as String?) ?? 'Người báo cáo';
+    final reporterEmail = (reporter?['email'] as String?) ?? '';
+
+    String formattedTime = '';
+    if (createdAtStr != null) {
+      try {
+        formattedTime = DateFormat('dd/MM HH:mm').format(DateTime.parse(createdAtStr).toLocal());
+      } catch (_) {}
+    }
+
+    final (statusLabel, statusColor) = _reportStatusMeta(status);
+    final (postStatusLabel, postStatusColor) = _postStatusMeta(postStatus);
+    final currentAdminId = ref.read(authNotifierProvider).user?.id;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 1.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildPillBadge(_reportReasonLabel(reason), AppColors.error),
+                _buildPillBadge(statusLabel, statusColor),
+                _buildPillBadge(postStatusLabel, postStatusColor),
+                if (formattedTime.isNotEmpty)
+                  Text(formattedTime, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => context.push('/posts/$postId'),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      postTitle,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.open_in_new, size: 16, color: AppColors.primary),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Người đăng: $authorName${authorActive ? '' : ' (Đã khóa)'} • Tổng báo cáo: $reportCount',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Người báo cáo: $reporterName${reporterEmail.isNotEmpty ? ' ($reporterEmail)' : ''}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            if (detail != null && detail.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Text(
+                  'Chi tiết: $detail',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                ),
+              ),
+            ],
+            if (status == 'open') ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.close, size: 16),
+                    label: const Text('Bỏ qua'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    onPressed: () => _handleReportAction('/admin/reports/$reportId/handle', 'dismiss'),
+                  ),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.visibility_off_outlined, size: 16, color: Colors.white),
+                    label: const Text('Ẩn bài viết', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
+                    onPressed: () => _promptHideOrDeleteReport(
+                      endpoint: '/admin/reports/$reportId/handle',
+                      action: 'hide_post',
+                      title: 'Ẩn bài viết vi phạm',
+                      defaultReason: 'Bài viết vi phạm quy định (${_reportReasonLabel(reason)})',
+                      confirmLabel: 'Xác nhận ẩn bài',
+                      confirmColor: AppColors.warning,
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.delete_forever_outlined, size: 16, color: Colors.white),
+                    label: const Text('Xóa bài', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                    onPressed: () => _promptHideOrDeleteReport(
+                      endpoint: '/admin/reports/$reportId/handle',
+                      action: 'delete_post',
+                      title: 'Xóa vĩnh viễn bài viết',
+                      defaultReason: 'Vi phạm nghiêm trọng quy định cộng đồng',
+                      confirmLabel: 'Xóa bài viết',
+                      confirmColor: AppColors.error,
+                    ),
+                  ),
+                  if (authorId != null && authorId != currentAdminId && authorActive)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.lock_outline, size: 16, color: AppColors.error),
+                      label: const Text('Khóa tài khoản', style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                      onPressed: () => _confirmLockAuthor(authorId, authorName),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCommentReportCard(Map<String, dynamic> item) {
+    final reportId = item['id'] as int;
+    final reason = (item['reason'] as String?) ?? 'other';
+    final detail = (item['detail'] as String?)?.trim();
+    final status = (item['status'] as String?) ?? 'open';
+    final createdAtStr = item['created_at'] as String?;
+    final comment = item['comment'] as Map<String, dynamic>?;
+    final postId = comment?['post_id'] as int?;
+    final content = (comment?['content'] as String?) ?? '';
+    final commentAuthor = comment?['user'] as Map<String, dynamic>?;
+    final authorId = commentAuthor?['id'] as int?;
+    final authorName = (commentAuthor?['full_name'] as String?) ?? 'Người bình luận';
+    final authorActive = (commentAuthor?['is_active'] as bool?) ?? true;
+    final reporter = item['reporter'] as Map<String, dynamic>?;
+    final reporterName = (reporter?['full_name'] as String?) ?? 'Người báo cáo';
+
+    String formattedTime = '';
+    if (createdAtStr != null) {
+      try {
+        formattedTime = DateFormat('dd/MM HH:mm').format(DateTime.parse(createdAtStr).toLocal());
+      } catch (_) {}
+    }
+
+    final (statusLabel, statusColor) = _reportStatusMeta(status);
+    final currentAdminId = ref.read(authNotifierProvider).user?.id;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 1.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _buildPillBadge(_reportReasonLabel(reason), AppColors.error),
+                const SizedBox(width: 6),
+                _buildPillBadge(statusLabel, statusColor),
+                const Spacer(),
+                if (formattedTime.isNotEmpty)
+                  Text(formattedTime, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                '"$content"',
+                style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textPrimary),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Tác giả bình luận: $authorName${authorActive ? '' : ' (Đã khóa)'} • Người báo cáo: $reporterName',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            if (detail != null && detail.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Ghi chú: $detail', style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+            ],
+            if (postId != null) ...[
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => context.push('/posts/$postId'),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Xem bài viết chứa bình luận', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    SizedBox(width: 4),
+                    Icon(Icons.open_in_new, size: 14, color: AppColors.primary),
+                  ],
+                ),
+              ),
+            ],
+            if (status == 'open') ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.close, size: 16),
+                    label: const Text('Bỏ qua'),
+                    onPressed: () => _handleReportAction('/admin/comment-reports/$reportId/handle', 'dismiss'),
+                  ),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.delete_forever_outlined, size: 16, color: Colors.white),
+                    label: const Text('Xóa bình luận', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                    onPressed: () => _promptHideOrDeleteReport(
+                      endpoint: '/admin/comment-reports/$reportId/handle',
+                      action: 'delete_comment',
+                      title: 'Xóa bình luận vi phạm',
+                      defaultReason: 'Bình luận vi phạm quy định (${_reportReasonLabel(reason)})',
+                      confirmLabel: 'Xóa bình luận',
+                      confirmColor: AppColors.error,
+                    ),
+                  ),
+                  if (authorId != null && authorId != currentAdminId && authorActive)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.lock_outline, size: 16, color: AppColors.error),
+                      label: const Text('Khóa tài khoản', style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                      onPressed: () => _confirmLockAuthor(authorId, authorName),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPillBadge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11),
+      ),
+    );
+  }
+
+  Future<void> _confirmLockAuthor(int userId, String userName) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khóa tài khoản vi phạm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text('Bạn có chắc muốn khóa tài khoản "$userName"? Người dùng này sẽ bị đăng xuất và không thể đăng bài nữa.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Khóa tài khoản', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(dioClientProvider).dio.patch('/admin/users/$userId/toggle-active');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đã khóa tài khoản $userName'), backgroundColor: AppColors.success),
+      );
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi khóa tài khoản';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _promptHideOrDeleteReport({
+    required String endpoint,
+    required String action,
+    required String title,
+    required String defaultReason,
+    required String confirmLabel,
+    required Color confirmColor,
+  }) async {
+    final reasonCtrl = TextEditingController(text: defaultReason);
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: TextField(
+          controller: reasonCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Lý do xử lý (gửi thông báo tới người đăng)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
+            onPressed: () => Navigator.pop(ctx, reasonCtrl.text.trim()),
+            child: Text(confirmLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    Future.delayed(const Duration(milliseconds: 350), reasonCtrl.dispose);
+    if (reason != null) {
+      await _handleReportAction(endpoint, action, reason: reason);
+    }
+  }
+
+  Future<void> _handleReportAction(String endpoint, String action, {String? reason}) async {
+    try {
+      final res = await ref.read(dioClientProvider).dio.patch(
+        endpoint,
+        data: {
+          'action': action,
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+        },
+      );
+      if (!mounted) return;
+      final msg = (res.data?['message'] as String?) ?? 'Đã xử lý báo cáo';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+      );
+      await _loadOpenReportCount();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi xử lý báo cáo';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
   }
 }

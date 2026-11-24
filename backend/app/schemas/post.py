@@ -1,9 +1,10 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.post import PostStatus, PostType
-from app.models.post_report import ReportReason
+from app.models.post_report import ReportReason, ReportStatus
 from app.schemas.master import CategoryResponse, LocationResponse
 
 
@@ -14,11 +15,17 @@ class PostAuthorResponse(BaseModel):
     full_name: str
     avatar_url: str | None = None
     reputation_score: int = 0
+    is_active: bool = True
 
     @field_validator("reputation_score", mode="before")
     @classmethod
     def set_reputation_score(cls, v: object) -> int:
         return v if isinstance(v, int) else 0
+
+    @field_validator("is_active", mode="before")
+    @classmethod
+    def set_is_active(cls, v: object) -> bool:
+        return v if isinstance(v, bool) else True
 
 
 class PostImageResponse(BaseModel):
@@ -42,7 +49,13 @@ class PostListItemResponse(BaseModel):
     storage_note: str | None = None
     contact_phone: str | None = None
     status: PostStatus
+    report_count: int = 0
     bumped_at: datetime | None = None
+
+    @field_validator("report_count", mode="before")
+    @classmethod
+    def set_report_count(cls, v: object) -> int:
+        return v if isinstance(v, int) else 0
     created_at: datetime
     updated_at: datetime
 
@@ -57,6 +70,7 @@ class PostDetailResponse(PostListItemResponse):
     is_owner: bool = False
     is_bookmarked: bool = False
     has_claimed: bool = False
+    has_reported: bool = False
     my_claim_status: str | None = None
     reject_reason: str | None = None
 
@@ -122,3 +136,87 @@ class CommentResponse(BaseModel):
     content: str
     created_at: datetime
     user: PostAuthorResponse
+
+
+class AdminReportPostSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    type: PostType
+    title: str
+    status: PostStatus
+    report_count: int = 0
+    author: PostAuthorResponse
+
+
+class AdminReportReporterSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    email: str
+
+
+class AdminReportItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    post_id: int
+    user_id: int
+    reason: ReportReason
+    detail: str | None = None
+    status: ReportStatus
+    created_at: datetime
+    post: AdminReportPostSummary
+    reporter: AdminReportReporterSummary
+
+
+class PaginatedAdminReportsResponse(BaseModel):
+    items: list[AdminReportItemResponse]
+    page: int = Field(ge=1)
+    limit: int = Field(ge=1, le=50)
+    total: int
+    open_count: int = 0
+
+
+class HandleReportRequest(BaseModel):
+    action: Literal["dismiss", "hide_post", "delete_post"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class AdminCommentReportCommentSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    post_id: int
+    user_id: int
+    content: str
+    user: PostAuthorResponse
+
+
+class AdminCommentReportItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    comment_id: int
+    user_id: int
+    reason: ReportReason
+    detail: str | None = None
+    status: ReportStatus
+    created_at: datetime
+    comment: AdminCommentReportCommentSummary
+    reporter: AdminReportReporterSummary
+
+
+class PaginatedAdminCommentReportsResponse(BaseModel):
+    items: list[AdminCommentReportItemResponse]
+    page: int = Field(ge=1)
+    limit: int = Field(ge=1, le=50)
+    total: int
+    open_count: int = 0
+
+
+class HandleCommentReportRequest(BaseModel):
+    action: Literal["dismiss", "delete_comment"]
+    reason: str | None = Field(default=None, max_length=500)

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/errors/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/auth_notifier.dart';
@@ -33,6 +34,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   int _currentImageIndex = 0;
   bool? _isBookmarked;
   bool _isTogglingBookmark = false;
+  bool? _hasReported;
+  final Set<int> _reportedCommentIds = {};
 
   List<CommentModel> _comments = [];
   bool _loadingComments = false;
@@ -189,7 +192,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     );
   }
 
-  void _showReportDialog(PostModel post) {
+  void _showReportDialog({
+    required String title,
+    required Future<Result<String>> Function(String reason, String? detail) onSubmit,
+    VoidCallback? onReported,
+  }) {
     final currentUser = ref.read(authNotifierProvider).user;
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -202,13 +209,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
 
     String selectedReason = 'spam';
+    String? detailError;
+    bool isSubmitting = false;
     final detailController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Báo cáo bài viết vi phạm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -222,7 +231,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   title: const Text('Nội dung rác, quảng cáo (Spam)', style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                  onChanged: (v) => setDialogState(() {
+                    selectedReason = v!;
+                    detailError = null;
+                  }),
                 ),
                 RadioListTile<String>(
                   value: 'scam',
@@ -230,7 +242,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   title: const Text('Lừa đảo, gian lận thông tin (Scam)', style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                  onChanged: (v) => setDialogState(() {
+                    selectedReason = v!;
+                    detailError = null;
+                  }),
                 ),
                 RadioListTile<String>(
                   value: 'sensitive',
@@ -238,7 +253,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   title: const Text('Nội dung phản cảm, nhạy cảm', style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  onChanged: (v) => setDialogState(() => selectedReason = v!),
+                  onChanged: (v) => setDialogState(() {
+                    selectedReason = v!;
+                    detailError = null;
+                  }),
                 ),
                 RadioListTile<String>(
                   value: 'other',
@@ -251,10 +269,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: detailController,
-                  decoration: const InputDecoration(
-                    hintText: 'Mô tả chi tiết vi phạm (không bắt buộc)...',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  onChanged: (_) {
+                    if (detailError != null) {
+                      setDialogState(() => detailError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: selectedReason == 'other'
+                        ? 'Vui lòng mô tả chi tiết vi phạm (bắt buộc)...'
+                        : 'Mô tả chi tiết vi phạm (không bắt buộc)...',
+                    errorText: detailError,
+                    border: const OutlineInputBorder(),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   maxLines: 2,
                 ),
@@ -262,31 +288,52 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            TextButton(
+              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final res = await ref.read(postsRepositoryProvider).reportPost(
-                      post.id,
-                      selectedReason,
-                      detailController.text.trim().isNotEmpty ? detailController.text.trim() : null,
-                    );
-                if (!mounted) return;
-                res.when(
-                  success: (msg) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(msg), backgroundColor: AppColors.success),
-                    );
-                  },
-                  failure: (err) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Lỗi: ${err.message}'), backgroundColor: AppColors.error),
-                    );
-                  },
-                );
-              },
-              child: const Text('Gửi báo cáo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      final detailText = detailController.text.trim();
+                      if (selectedReason == 'other' && detailText.isEmpty) {
+                        setDialogState(
+                          () => detailError = 'Vui lòng nhập mô tả chi tiết khi chọn "Lý do khác"',
+                        );
+                        return;
+                      }
+                      setDialogState(() => isSubmitting = true);
+                      final res = await onSubmit(
+                        selectedReason,
+                        detailText.isNotEmpty ? detailText : null,
+                      );
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      if (!mounted) return;
+                      res.when(
+                        success: (msg) {
+                          onReported?.call();
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+                          );
+                        },
+                        failure: (err) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text('Lỗi: ${err.message}'), backgroundColor: AppColors.error),
+                          );
+                        },
+                      );
+                    },
+              child: isSubmitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Gửi báo cáo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -480,9 +527,25 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 ),
               if (!isOwner && !isAdmin)
                 IconButton(
-                  icon: const Icon(Icons.flag_outlined, color: Colors.white),
-                  tooltip: 'Báo cáo bài viết',
-                  onPressed: () => _showReportDialog(post),
+                  icon: Icon(
+                    (_hasReported ?? post.hasReported) ? Icons.flag : Icons.flag_outlined,
+                    color: (_hasReported ?? post.hasReported) ? Colors.amber : Colors.white,
+                  ),
+                  tooltip: (_hasReported ?? post.hasReported) ? 'Bạn đã báo cáo bài viết này' : 'Báo cáo bài viết',
+                  onPressed: () {
+                    if (_hasReported ?? post.hasReported) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Bạn đã gửi báo cáo cho bài viết này rồi')),
+                      );
+                      return;
+                    }
+                    _showReportDialog(
+                      title: 'Báo cáo bài viết vi phạm',
+                      onSubmit: (reason, detail) =>
+                          ref.read(postsRepositoryProvider).reportPost(post.id, reason, detail),
+                      onReported: () => setState(() => _hasReported = true),
+                    );
+                  },
                 ),
               IconButton(
                 icon: _isTogglingBookmark
@@ -1392,6 +1455,38 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 DateFormat('HH:mm dd/MM').format(comment.createdAt),
                                 style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                               ),
+                              if (currentUser?.id != comment.userId && currentUser?.role != 'admin') ...[
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () {
+                                    if (_reportedCommentIds.contains(comment.id)) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Bạn đã báo cáo bình luận này rồi')),
+                                      );
+                                      return;
+                                    }
+                                    _showReportDialog(
+                                      title: 'Báo cáo bình luận vi phạm',
+                                      onSubmit: (reason, detail) => ref
+                                          .read(postsRepositoryProvider)
+                                          .reportComment(post.id, comment.id, reason, detail),
+                                      onReported: () => setState(() => _reportedCommentIds.add(comment.id)),
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(2.0),
+                                    child: Icon(
+                                      _reportedCommentIds.contains(comment.id)
+                                          ? Icons.flag
+                                          : Icons.flag_outlined,
+                                      size: 15,
+                                      color: _reportedCommentIds.contains(comment.id)
+                                          ? AppColors.warning
+                                          : Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ],
                               if (canDelete) ...[
                                 const SizedBox(width: 4),
                                 InkWell(

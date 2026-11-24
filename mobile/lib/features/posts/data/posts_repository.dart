@@ -254,6 +254,20 @@ final response = await dioClient.dio.get(
     }
   }
 
+  Future<Result<String>> reportComment(int postId, int commentId, String reason, String? detail) async {
+    try {
+      final res = await dioClient.dio.post(
+        '/posts/$postId/comments/$commentId/report',
+        data: {'reason': reason, 'detail': detail},
+      );
+      return Result.success(res.data['message'] as String? ?? 'Đã gửi báo cáo bình luận');
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
   Future<Result<List<CommentModel>>> getComments(int postId) async {
     try {
       final res = await dioClient.dio.get('/posts/$postId/comments');
