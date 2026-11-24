@@ -213,6 +213,8 @@ class AuthService:
             print(f"[AUTH] Quên mật khẩu cho email hợp lệ: {email} -> Đang tạo và gửi OTP...")
             try:
                 EmailService.create_and_send_otp(db, user, OtpPurpose.RESET_PASSWORD)
+            except BadRequestException:
+                raise
             except Exception as e:
                 print(f"[AUTH ERROR] Gửi OTP thất bại: {e}")
         else:

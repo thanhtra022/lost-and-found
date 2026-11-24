@@ -38,10 +38,12 @@ class EmailService:
             created_at = latest_otp.created_at
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=UTC)
-            if (now - created_at).total_seconds() < 60:
+            diff = (now - created_at).total_seconds()
+            if 0 <= diff < 60:
+                wait_sec = max(1, int(60 - diff))
                 raise BadRequestException(
                     code="OTP_RATE_LIMIT",
-                    message="Vui lòng chờ 60 giây trước khi yêu cầu mã OTP mới",
+                    message=f"Vui lòng chờ {wait_sec} giây trước khi yêu cầu mã OTP mới",
                 )
 
         code = generate_otp_code()
@@ -53,6 +55,7 @@ class EmailService:
             purpose=purpose,
             code_hash=code_hash,
             expires_at=expires_at,
+            created_at=now,
             attempts=0,
         )
         db.add(otp_record)
