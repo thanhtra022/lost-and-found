@@ -563,7 +563,15 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   }
 
   Future<void> _handleSendOtp() async {
-    if (!_formKeyStep1.currentState!.validate()) return;
+    if (_step == 1) {
+      if (!(_formKeyStep1.currentState?.validate() ?? false)) return;
+    } else {
+      final emailErr = _validateEmail(_emailController.text.trim());
+      if (emailErr != null) {
+        setState(() => _errorMessage = emailErr);
+        return;
+      }
+    }
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -583,6 +591,14 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
           _errorMessage = null;
         });
         _startCountdown();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Đã gửi lại mã OTP về email của bạn!'),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        }
       },
       failure: (error) {
         setState(() => _errorMessage = error.message);
@@ -591,7 +607,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   }
 
   Future<void> _handleVerifyOtp() async {
-    if (!_formKeyStep2.currentState!.validate()) return;
+    if (!(_formKeyStep2.currentState?.validate() ?? false)) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -623,7 +639,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   }
 
   Future<void> _handleResetPassword() async {
-    if (!_formKeyStep3.currentState!.validate()) return;
+    if (!(_formKeyStep3.currentState?.validate() ?? false)) return;
     if (_resetToken == null) {
       setState(() => _errorMessage = 'Phiên xác thực đã hết hạn, vui lòng gửi lại mã OTP');
       return;

@@ -210,10 +210,13 @@ class AuthService:
     def forgot_password(db: Session, email: str) -> None:
         user = db.scalar(select(User).where(User.email == email))
         if user and user.is_active:
+            print(f"[AUTH] Quên mật khẩu cho email hợp lệ: {email} -> Đang tạo và gửi OTP...")
             try:
                 EmailService.create_and_send_otp(db, user, OtpPurpose.RESET_PASSWORD)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"[AUTH ERROR] Gửi OTP thất bại: {e}")
+        else:
+            print(f"[AUTH] Quên mật khẩu: Email '{email}' KHÔNG TỒN TẠI trong hệ thống hoặc bị khóa -> Bỏ qua không gửi OTP.")
 
     @staticmethod
     def verify_reset_code(db: Session, req: VerifyResetCodeRequest) -> ResetTokenResponse:

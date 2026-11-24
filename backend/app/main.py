@@ -24,10 +24,12 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-origins = settings.CORS_ORIGINS if isinstance(settings.CORS_ORIGINS, list) else ["*"]
+origins = settings.CORS_ORIGINS if isinstance(settings.CORS_ORIGINS, list) else []
+filtered_origins = [o for o in origins if o != "*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins if origins != ["*"] else ["*"],
+    allow_origins=filtered_origins,
+    allow_origin_regex=r"^https?://.*$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
