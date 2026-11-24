@@ -372,8 +372,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     res.when(
       success: (serverBookmarked) {
-        setState(() => _isBookmarked = serverBookmarked);
-        ScaffoldMessenger.of(context).showSnackBar(
+      setState(() => _isBookmarked = serverBookmarked);
+      ref.invalidate(myBookmarksProvider);
+      ref.invalidate(postDetailProvider(widget.postId));
+      ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(serverBookmarked ? 'Đã lưu tin vào danh sách yêu thích' : 'Đã bỏ lưu tin'),
             duration: const Duration(seconds: 2),
@@ -803,7 +805,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                   Icon(Icons.visibility_off_outlined, size: 18, color: Colors.amber),
                                   SizedBox(width: 6),
                                   Text(
-                                    'Đặc điểm bí mật (Chỉ bạn và Admin thấy):',
+                                    'Đặc điểm bí mật (Chỉ người đăng và Admin thấy):',
                                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                   ),
                                 ],

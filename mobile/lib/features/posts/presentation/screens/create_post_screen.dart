@@ -724,7 +724,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               Icon(Icons.lock_outline, size: 18, color: Color(0xFFD97706)),
               SizedBox(width: 6),
               Expanded(
-                child: _FieldLabel('Đặc điểm bí mật (Chỉ bạn và Admin thấy)'),
+                child: _FieldLabel('Đặc điểm bí mật (Chỉ người đăng và Admin thấy)'),
               ),
             ],
           ),

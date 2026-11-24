@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../auth/presentation/auth_notifier.dart';
+import 'dart:async';
 
 class AdminPortalScreen extends ConsumerStatefulWidget {
   const AdminPortalScreen({super.key});
@@ -22,6 +23,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   String? _reportStatusFilter = 'open';
   int _reportTargetSegment = 0; // 0: Bài viết, 1: Bình luận
   int _openReportCount = 0;
+  Timer? _userSearchDebounce;
+  String _userSearchQuery = '';
 
   @override
   void initState() {
@@ -47,6 +50,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   @override
   void dispose() {
     _tabController.dispose();
+    _userSearchDebounce?.cancel();
     super.dispose();
   }
 
@@ -476,12 +480,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
-                        IconButton(
-                          onPressed: () => _confirmDeletePostAdmin(postId, title),
-                          icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
-                          tooltip: 'Xóa bài viết',
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        
                         const Spacer(),
                         OutlinedButton(
                           onPressed: () => _showRejectDialog(postId, title),
@@ -1035,8 +1034,38 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   }
 
   Widget _buildUsersTab() {
-    return FutureBuilder(
-      future: ref.read(dioClientProvider).dio.get('/admin/users'),
+  return Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: TextField(
+          decoration: const InputDecoration(
+            hintText: 'Tìm theo tên, email hoặc MSSV',
+            prefixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) {
+            _userSearchDebounce?.cancel();
+            _userSearchDebounce = Timer(
+              const Duration(milliseconds: 350),
+              () {
+                if (!mounted) return;
+                setState(() => _userSearchQuery = value.trim());
+              },
+            );
+          },
+        ),
+      ),
+      Expanded(
+        child: FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get(
+        '/admin/users',
+        queryParameters: {
+          'q': _userSearchQuery,
+          'page': 1,
+          'limit': 50,
+        },
+      ),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -1149,9 +1178,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             );
           },
         );
-      },
-    );
-  }
+                },
+        ),
+      ),
+    ],
+  );
+}
 
   Future<void> _reviewPost(int postId, String decision, [String? reason]) async {
     try {
@@ -2687,6 +2719,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     final createdAtStr = item['created_at'] as String?;
     final post = item['post'] as Map<String, dynamic>?;
     final postTitle = (post?['title'] as String?) ?? 'Bài viết #$postId';
+    final images = (post?['images'] as List<dynamic>?) ?? [];
+    final firstImage =
+        images.isNotEmpty ? (images[0]['url'] as String?) : null;
     final postStatus = (post?['status'] as String?) ?? '';
     final reportCount = (post?['report_count'] as int?) ?? 0;
     final postAuthor = post?['author'] as Map<String, dynamic>?;
@@ -2731,10 +2766,40 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 if (formattedTime.isNotEmpty)
                   Text(formattedTime, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
               ],
-            ),
+                        ),
             const SizedBox(height: 10),
+
+            if (firstImage != null && firstImage.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: CachedNetworkImage(
+                  imageUrl: firstImage,
+                  width: double.infinity,
+                  height: 180,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => const SizedBox(
+                    height: 180,
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                  errorWidget: (_, __, ___) => const SizedBox(
+                    height: 180,
+                    child: Center(
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        size: 40,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+
             InkWell(
-              onTap: () => context.push('/posts/$postId'),
+              onTap: () => context.push('/post/$postId'),
               child: Row(
                 children: [
                   Expanded(
@@ -2744,14 +2809,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primary,
-                        decoration: TextDecoration.underline,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.open_in_new, size: 16, color: AppColors.primary),
                 ],
               ),
             ),
@@ -2912,7 +2974,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             if (postId != null) ...[
               const SizedBox(height: 6),
               InkWell(
-                onTap: () => context.push('/posts/$postId'),
+                onTap: () => context.push('/post/$postId'),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

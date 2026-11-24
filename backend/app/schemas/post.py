@@ -142,12 +142,11 @@ class AdminReportPostSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    user_id: int
-    type: PostType
     title: str
     status: PostStatus
     report_count: int = 0
     author: PostAuthorResponse
+    images: list[PostImageResponse] = []
 
 
 class AdminReportReporterSummary(BaseModel):

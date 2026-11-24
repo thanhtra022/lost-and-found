@@ -42,6 +42,7 @@ class AdminReportService:
         query = (
             base_query.options(
                 joinedload(PostReport.post).joinedload(Post.author),
+                joinedload(PostReport.post).joinedload(Post.images),
                 joinedload(PostReport.reporter),
             )
             .order_by(PostReport.created_at.desc())

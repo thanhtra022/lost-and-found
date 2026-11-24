@@ -228,7 +228,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       labelText: 'Mật khẩu hiện tại',
                       suffixIcon: IconButton(
                         icon: Icon(obscureOld ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setDialogState(() => obscureOld = !obscold(obscureOld)),
+                        onPressed: () => setDialogState(() => obscureOld = !obscureOld),
                       ),
                     ),
                     validator: (v) => v == null || v.isEmpty ? 'Vui lòng nhập mật khẩu cũ' : null,
@@ -329,7 +329,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final tabs = [
       const Tab(icon: Icon(Icons.person_outline), text: 'Thông tin'),
-      if (!isAdmin) const Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin đã đăng'),
+      if (!isAdmin) const Tab(icon: Icon(Icons.list_alt_outlined), text: 'Tin của bạn'),
       const Tab(icon: Icon(Icons.bookmark_outline), text: 'Tin đã lưu'),
       if (!isAdmin) const Tab(icon: Icon(Icons.assignment_outlined), text: 'Đơn nhận đồ'),
     ];
