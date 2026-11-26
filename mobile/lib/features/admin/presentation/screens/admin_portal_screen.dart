@@ -16,7 +16,8 @@ class AdminPortalScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminPortalScreen> createState() => _AdminPortalScreenState();
 }
 
-class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with SingleTickerProviderStateMixin {
+class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   int _masterSegment = 0;
   int _claimFilterIndex = 0;
@@ -37,8 +38,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     try {
       final dio = ref.read(dioClientProvider).dio;
       final res = await Future.wait([
-        dio.get('/admin/reports', queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
-        dio.get('/admin/comment-reports', queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
+        dio.get('/admin/reports',
+            queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
+        dio.get('/admin/comment-reports',
+            queryParameters: {'status': 'open', 'page': 1, 'limit': 1}),
       ]);
       if (!mounted) return;
       final postOpen = (res[0].data?['open_count'] as int?) ?? 0;
@@ -66,7 +69,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.error),
+                const Icon(Icons.admin_panel_settings_outlined,
+                    size: 64, color: AppColors.error),
                 const SizedBox(height: 16),
                 const Text(
                   'Yêu cầu đăng nhập Quản trị viên',
@@ -85,7 +89,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
                   ),
                   onPressed: () => context.go('/auth'),
                 ),
@@ -99,7 +104,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Admin Portal', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Admin Portal',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.primary,
         elevation: 0,
@@ -122,22 +128,29 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           unselectedLabelColor: const Color(0xFF64748B),
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          labelStyle:
+              const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           tabs: [
-            const Tab(icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
+            const Tab(
+                icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
             Tab(
               icon: _openReportCount > 0
                   ? Badge(
-                      label: Text('$_openReportCount', style: const TextStyle(fontSize: 10)),
+                      label: Text('$_openReportCount',
+                          style: const TextStyle(fontSize: 10)),
                       backgroundColor: AppColors.error,
                       child: const Icon(Icons.flag_outlined),
                     )
                   : const Icon(Icons.flag_outlined),
-              text: _openReportCount > 0 ? 'Tin vi phạm ($_openReportCount)' : 'Tin vi phạm',
+              text: _openReportCount > 0
+                  ? 'Tin vi phạm ($_openReportCount)'
+                  : 'Tin vi phạm',
             ),
-            const Tab(icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
+            const Tab(
+                icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
             const Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
-            const Tab(icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
+            const Tab(
+                icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
             const Tab(icon: Icon(Icons.bar_chart_outlined), text: 'Thống kê'),
           ],
         ),
@@ -182,7 +195,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   ? 'Phiên đăng nhập quản trị viên đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.'
                   : 'Không thể kết nối đến máy chủ: $errStr',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style:
+                  const TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
@@ -214,7 +228,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error, () => setState(() {}));
+          return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error,
+              () => setState(() {}));
         }
         final data = snapshot.data?.data;
         final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -223,16 +238,21 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.check_circle_outline, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                Icon(Icons.check_circle_outline,
+                    size: 64, color: AppColors.success.withValues(alpha: 0.7)),
                 const SizedBox(height: 12),
                 const Text(
                   'Tất cả bài viết đã được kiểm duyệt!',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Hiện không có bài viết nào đang chờ duyệt',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style:
+                      TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -249,14 +269,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             final title = (item['title'] as String?) ?? 'Tin không tiêu đề';
             final desc = (item['description'] as String?) ?? '';
             final category = item['category'] as Map<String, dynamic>?;
-            final categoryName = (category?['name'] as String?) ?? 'Chưa phân loại';
+            final categoryName =
+                (category?['name'] as String?) ?? 'Chưa phân loại';
             final categoryIcon = category?['icon'] as String?;
             final location = item['location'] as Map<String, dynamic>?;
-            final locationName = (location?['name'] as String?) ?? 'Chưa rõ vị trí';
+            final locationName =
+                (location?['name'] as String?) ?? 'Chưa rõ vị trí';
             final author = item['author'] as Map<String, dynamic>?;
-            final authorName = (author?['full_name'] as String?) ?? 'Người dùng';
+            final authorName =
+                (author?['full_name'] as String?) ?? 'Người dùng';
             final images = (item['images'] as List<dynamic>?) ?? [];
-            final firstImage = images.isNotEmpty ? (images[0]['url'] as String?) : null;
+            final firstImage =
+                images.isNotEmpty ? (images[0]['url'] as String?) : null;
             final contactPhone = (item['contact_phone'] as String?)?.trim();
             final reportCount = (item['report_count'] as int?) ?? 0;
             final createdAtStr = item['created_at'] as String?;
@@ -274,7 +298,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               elevation: 1.5,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+                side:
+                    BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -285,7 +310,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: isLost
                                 ? AppColors.lost.withValues(alpha: 0.12)
@@ -304,7 +330,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         if (reportCount > 0) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
                               color: AppColors.error.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
@@ -312,7 +339,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.flag, size: 12, color: AppColors.error),
+                                const Icon(Icons.flag,
+                                    size: 12, color: AppColors.error),
                                 const SizedBox(width: 3),
                                 Text(
                                   'Bị báo cáo ($reportCount)',
@@ -327,17 +355,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                           ),
                         ],
                         const SizedBox(width: 8),
-                        Icon(CategoryIconHelper.getIcon(categoryIcon), size: 14, color: AppColors.textSecondary),
+                        Icon(CategoryIconHelper.getIcon(categoryIcon),
+                            size: 14, color: AppColors.textSecondary),
                         const SizedBox(width: 4),
                         Text(
                           categoryName,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary),
                         ),
                         const Spacer(),
                         if (formattedTime.isNotEmpty)
                           Text(
                             formattedTime,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                            style: const TextStyle(
+                                fontSize: 11, color: AppColors.textMuted),
                           ),
                       ],
                     ),
@@ -356,7 +389,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 width: 84,
                                 height: 84,
                                 color: const Color(0xFFF1F5F9),
-                                child: (firstImage != null && firstImage.isNotEmpty)
+                                child: (firstImage != null &&
+                                        firstImage.isNotEmpty)
                                     ? CachedNetworkImage(
                                         imageUrl: firstImage,
                                         width: 84,
@@ -366,7 +400,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                           child: SizedBox(
                                             width: 20,
                                             height: 20,
-                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2),
                                           ),
                                         ),
                                         errorWidget: (_, __, ___) => const Icon(
@@ -386,14 +421,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 bottom: 4,
                                 right: 4,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.65),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     '+${images.length - 1}',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ),
@@ -408,37 +447,51 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             children: [
                               Text(
                                 title,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: AppColors.textPrimary),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 desc,
-                                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                    height: 1.3),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  const Icon(Icons.person_outline, size: 14, color: AppColors.primary),
+                                  const Icon(Icons.person_outline,
+                                      size: 14, color: AppColors.primary),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       authorName,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  if (contactPhone != null && contactPhone.isNotEmpty) ...[
+                                  if (contactPhone != null &&
+                                      contactPhone.isNotEmpty) ...[
                                     const SizedBox(width: 6),
-                                    const Icon(Icons.phone_outlined, size: 13, color: AppColors.textMuted),
+                                    const Icon(Icons.phone_outlined,
+                                        size: 13, color: AppColors.textMuted),
                                     const SizedBox(width: 2),
                                     Text(
                                       contactPhone,
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ],
@@ -446,12 +499,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                               const SizedBox(height: 3),
                               Row(
                                 children: [
-                                  const Icon(Icons.location_on_outlined, size: 14, color: AppColors.secondary),
+                                  const Icon(Icons.location_on_outlined,
+                                      size: 14, color: AppColors.secondary),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       locationName,
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -473,34 +529,41 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         TextButton.icon(
                           onPressed: () => context.push('/post/$postId'),
                           icon: const Icon(Icons.visibility_outlined, size: 16),
-                          label: const Text('Xem chi tiết', style: TextStyle(fontSize: 13)),
+                          label: const Text('Xem chi tiết',
+                              style: TextStyle(fontSize: 13)),
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
-                        
                         const Spacer(),
                         OutlinedButton(
                           onPressed: () => _showRejectDialog(postId, title),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.error,
                             side: const BorderSide(color: AppColors.error),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
                             visualDensity: VisualDensity.compact,
                           ),
-                          child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600)),
+                          child: const Text('Từ chối',
+                              style: TextStyle(fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
                           onPressed: () => _confirmApprove(postId, title),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.success,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
                             visualDensity: VisualDensity.compact,
                           ),
-                          child: const Text('Phê duyệt', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          child: const Text('Phê duyệt',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white)),
                         ),
                       ],
                     ),
@@ -543,7 +606,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return _buildTabError('Lỗi tải danh sách yêu cầu nhận đồ', snapshot.error, () => setState(() {}));
+          return _buildTabError('Lỗi tải danh sách yêu cầu nhận đồ',
+              snapshot.error, () => setState(() {}));
         }
         final rawList = (snapshot.data?.data as List<dynamic>?) ?? [];
         if (rawList.isEmpty) {
@@ -553,11 +617,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.inbox_outlined, size: 56, color: Color(0xFF94A3B8)),
+                  Icon(Icons.inbox_outlined,
+                      size: 56, color: Color(0xFF94A3B8)),
                   SizedBox(height: 12),
                   Text(
                     'Chưa có yêu cầu nhận đồ nào cần đối chiếu',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -569,15 +637,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           final s = c['status'] as String? ?? 'pending';
           if (_claimFilterIndex == 1) return s == 'pending';
           if (_claimFilterIndex == 2) return s == 'accepted';
-          if (_claimFilterIndex == 3) return s == 'completed' || s == 'resolved';
+          if (_claimFilterIndex == 3)
+            return s == 'completed' || s == 'resolved';
           if (_claimFilterIndex == 4) return s == 'rejected';
           return true;
         }).toList();
 
-        final pendingCount = rawList.where((c) => c['status'] == 'pending').length;
-        final acceptedCount = rawList.where((c) => c['status'] == 'accepted').length;
-        final completedCount = rawList.where((c) => c['status'] == 'completed' || c['status'] == 'resolved').length;
-        final rejectedCount = rawList.where((c) => c['status'] == 'rejected').length;
+        final pendingCount =
+            rawList.where((c) => c['status'] == 'pending').length;
+        final acceptedCount =
+            rawList.where((c) => c['status'] == 'accepted').length;
+        final completedCount = rawList
+            .where(
+                (c) => c['status'] == 'completed' || c['status'] == 'resolved')
+            .length;
+        final rejectedCount =
+            rawList.where((c) => c['status'] == 'rejected').length;
 
         return Column(
           children: [
@@ -590,19 +665,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   children: [
                     _buildClaimFilterChip(0, 'Tất cả (${rawList.length})'),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(1, 'Chờ đối chiếu ($pendingCount)', activeColor: const Color(0xFFD97706)),
+                    _buildClaimFilterChip(1, 'Chờ đối chiếu ($pendingCount)',
+                        activeColor: const Color(0xFFD97706)),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(2, 'Chờ trao trả ($acceptedCount)', activeColor: const Color(0xFF2563EB)),
+                    _buildClaimFilterChip(2, 'Chờ trao trả ($acceptedCount)',
+                        activeColor: const Color(0xFF2563EB)),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(3, 'Đã trao trả ($completedCount)', activeColor: AppColors.success),
+                    _buildClaimFilterChip(3, 'Đã trao trả ($completedCount)',
+                        activeColor: AppColors.success),
                     const SizedBox(width: 8),
-                    _buildClaimFilterChip(4, 'Đã từ chối ($rejectedCount)', activeColor: AppColors.error),
+                    _buildClaimFilterChip(4, 'Đã từ chối ($rejectedCount)',
+                        activeColor: AppColors.error),
                   ],
                 ),
               ),
             ),
             const Divider(height: 1),
-
             Expanded(
               child: filteredList.isEmpty
                   ? Center(
@@ -618,38 +696,59 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         final item = filteredList[index];
                         final claimId = item['id'];
                         final postId = item['post_id'];
-                        final desc = (item['description'] as String?)?.trim() ?? '';
+                        final desc =
+                            (item['description'] as String?)?.trim() ?? '';
                         final status = (item['status'] as String?) ?? 'pending';
                         final createdAtStr = item['created_at'] as String?;
                         final handoverCode = item['handover_code'] as String?;
                         final adminNote = item['admin_note'] as String?;
-                        final evidenceImages = (item['evidence_images'] as List<dynamic>?) ?? [];
+                        final evidenceImages =
+                            (item['evidence_images'] as List<dynamic>?) ?? [];
 
                         String formattedTime = '';
                         if (createdAtStr != null) {
                           try {
                             final dt = DateTime.parse(createdAtStr).toLocal();
-                            formattedTime = DateFormat('dd/MM HH:mm').format(dt);
+                            formattedTime =
+                                DateFormat('dd/MM HH:mm').format(dt);
                           } catch (_) {}
                         }
 
                         // Claimant info
-                        final claimant = item['claimant'] as Map<String, dynamic>?;
-                        final claimantName = (claimant?['full_name'] as String?)?.trim() ?? 'Người dùng';
-                        final claimantEmail = (claimant?['email'] as String?)?.trim() ?? '';
-                        final claimantPhone = (claimant?['phone_number'] as String?)?.trim();
-                        final claimantCode = (claimant?['user_code'] as String?)?.trim();
-                        final claimantDept = (claimant?['department'] as String?)?.trim();
-                        final claimantAvatar = (claimant?['avatar_url'] as String?)?.trim();
+                        final claimant =
+                            item['claimant'] as Map<String, dynamic>?;
+                        final claimantName =
+                            (claimant?['full_name'] as String?)?.trim() ??
+                                'Người dùng';
+                        final claimantEmail =
+                            (claimant?['email'] as String?)?.trim() ?? '';
+                        final claimantPhone =
+                            (claimant?['phone'] as String?)?.trim();
+                        final claimantCode =
+                            (claimant?['user_code'] as String?)?.trim();
+                        final claimantDept =
+                            (claimant?['department'] as String?)?.trim();
+                        final claimantAvatar =
+                            (claimant?['avatar_url'] as String?)?.trim();
 
                         // Post info
                         final post = item['post'] as Map<String, dynamic>?;
-                        final postTitle = (post?['title'] as String?)?.trim() ?? 'Bài đăng #$postId';
-                        final postCategory = post?['category']?['name'] as String? ?? 'Chung';
-                        final postLocation = post?['location']?['name'] as String? ?? 'Chưa rõ vị trí';
-                        final postAuthorName = (post?['author']?['full_name'] as String?)?.trim() ?? '';
-                        final postImages = (post?['images'] as List<dynamic>?) ?? [];
-                        final postFirstImage = postImages.isNotEmpty ? (postImages[0]['url'] as String?) : null;
+                        final postTitle = (post?['title'] as String?)?.trim() ??
+                            'Bài đăng #$postId';
+                        final postCategory =
+                            post?['category']?['name'] as String? ?? 'Chung';
+                        final postLocation =
+                            post?['location']?['name'] as String? ??
+                                'Chưa rõ vị trí';
+                        final postAuthorName =
+                            (post?['author']?['full_name'] as String?)
+                                    ?.trim() ??
+                                '';
+                        final postImages =
+                            (post?['images'] as List<dynamic>?) ?? [];
+                        final postFirstImage = postImages.isNotEmpty
+                            ? (postImages[0]['url'] as String?)
+                            : null;
 
                         // Status Chip config
                         String statusLabel = 'CHỜ ĐỐI CHIẾU';
@@ -659,7 +758,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                           statusLabel = 'CHỜ TRAO TRẢ';
                           statusColor = const Color(0xFF2563EB);
                           statusBg = const Color(0xFFEFF6FF);
-                        } else if (status == 'completed' || status == 'resolved') {
+                        } else if (status == 'completed' ||
+                            status == 'resolved') {
                           statusLabel = 'ĐÃ TRAO TRẢ';
                           statusColor = AppColors.success;
                           statusBg = const Color(0xFFECFDF5);
@@ -678,7 +778,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                           elevation: 1.5,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+                            side: BorderSide(
+                                color: AppColors.border.withValues(alpha: 0.6)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
@@ -689,33 +790,46 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.1),
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         'Yêu cầu #$claimId',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                            color: AppColors.primary),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     if (formattedTime.isNotEmpty)
                                       Text(
                                         formattedTime,
-                                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textMuted),
                                       ),
                                     const Spacer(),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
                                         color: statusBg,
                                         borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                        border: Border.all(
+                                            color: statusColor.withValues(
+                                                alpha: 0.3)),
                                       ),
                                       child: Text(
                                         statusLabel,
-                                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
+                                        style: TextStyle(
+                                            color: statusColor,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 11),
                                       ),
                                     ),
                                   ],
@@ -728,10 +842,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: const Color(0xFFE2E8F0)),
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
@@ -739,11 +855,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                           width: 52,
                                           height: 52,
                                           color: const Color(0xFFE2E8F0),
-                                          child: (postFirstImage != null && postFirstImage.isNotEmpty)
+                                          child: (postFirstImage != null &&
+                                                  postFirstImage.isNotEmpty)
                                               ? CachedNetworkImage(
                                                   imageUrl: postFirstImage,
                                                   fit: BoxFit.cover,
-                                                  errorWidget: (_, __, ___) => const Icon(
+                                                  errorWidget: (_, __, ___) =>
+                                                      const Icon(
                                                     Icons.broken_image_outlined,
                                                     size: 22,
                                                     color: Color(0xFF94A3B8),
@@ -759,18 +877,25 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               postTitle,
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                  color: AppColors.textPrimary),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
                                               '$postCategory • $postLocation',
-                                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color:
+                                                      AppColors.textSecondary),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -778,7 +903,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                               const SizedBox(height: 2),
                                               Text(
                                                 'Người nhặt đăng tin: $postAuthorName',
-                                                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: AppColors.textMuted),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -797,18 +924,25 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: const Color(0xFFE2E8F0)),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Row(
                                         children: [
-                                          Icon(Icons.person_pin_circle_outlined, size: 15, color: AppColors.primary),
+                                          Icon(Icons.person_pin_circle_outlined,
+                                              size: 15,
+                                              color: AppColors.primary),
                                           SizedBox(width: 4),
                                           Text(
                                             'Người yêu cầu nhận lại:',
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                                color: AppColors.primary),
                                           ),
                                         ],
                                       ),
@@ -817,34 +951,60 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                         children: [
                                           CircleAvatar(
                                             radius: 16,
-                                            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                            backgroundImage: (claimantAvatar != null && claimantAvatar.isNotEmpty)
-                                                ? CachedNetworkImageProvider(claimantAvatar)
+                                            backgroundColor: AppColors.primary
+                                                .withValues(alpha: 0.1),
+                                            backgroundImage: (claimantAvatar !=
+                                                        null &&
+                                                    claimantAvatar.isNotEmpty)
+                                                ? CachedNetworkImageProvider(
+                                                    claimantAvatar)
                                                 : null,
-                                            child: (claimantAvatar == null || claimantAvatar.isEmpty)
+                                            child: (claimantAvatar == null ||
+                                                    claimantAvatar.isEmpty)
                                                 ? Text(
-                                                    claimantName.isNotEmpty ? claimantName[0].toUpperCase() : '?',
-                                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                                    claimantName.isNotEmpty
+                                                        ? claimantName[0]
+                                                            .toUpperCase()
+                                                        : '?',
+                                                    style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color:
+                                                            AppColors.primary),
                                                   )
                                                 : null,
                                           ),
                                           const SizedBox(width: 10),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Text(
                                                   claimantName,
-                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 13,
+                                                      color: AppColors
+                                                          .textPrimary),
                                                 ),
-                                                if (claimantCode != null && claimantCode.isNotEmpty)
+                                                if (claimantCode != null &&
+                                                    claimantCode.isNotEmpty)
                                                   Text(
                                                     'MSSV/Mã CB: $claimantCode${claimantDept != null && claimantDept.isNotEmpty ? ' • $claimantDept' : ''}',
-                                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                                    style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color: AppColors
+                                                            .textSecondary),
                                                   ),
                                                 Text(
                                                   '${claimantPhone != null && claimantPhone.isNotEmpty ? 'SĐT: $claimantPhone • ' : ''}$claimantEmail',
-                                                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          AppColors.textMuted),
                                                 ),
                                               ],
                                             ),
@@ -863,40 +1023,57 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFFBEB),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                    border: Border.all(
+                                        color: const Color(0xFFFDE68A)),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Row(
                                         children: [
-                                          Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFFD97706)),
+                                          Icon(Icons.verified_user_outlined,
+                                              size: 14,
+                                              color: Color(0xFFD97706)),
                                           SizedBox(width: 5),
                                           Text(
                                             'Minh chứng nhận đồ:',
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFB45309)),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                                color: Color(0xFFB45309)),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        desc.isNotEmpty ? desc : '(Không có mô tả chi tiết)',
-                                        style: const TextStyle(fontSize: 13, color: Color(0xFF78350F), height: 1.3),
+                                        desc.isNotEmpty
+                                            ? desc
+                                            : '(Không có mô tả chi tiết)',
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            color: Color(0xFF78350F),
+                                            height: 1.3),
                                       ),
                                       if (evidenceImages.isNotEmpty) ...[
                                         const SizedBox(height: 8),
                                         Wrap(
                                           spacing: 6,
                                           children: evidenceImages.map((img) {
-                                            final imgUrl = img['url'] as String? ?? '';
+                                            final imgUrl =
+                                                img['url'] as String? ?? '';
                                             return ClipRRect(
-                                              borderRadius: BorderRadius.circular(6),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                               child: CachedNetworkImage(
                                                 imageUrl: imgUrl,
                                                 width: 44,
                                                 height: 44,
                                                 fit: BoxFit.cover,
-                                                errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 20),
+                                                errorWidget: (_, __, ___) =>
+                                                    const Icon(
+                                                        Icons.broken_image,
+                                                        size: 20),
                                               ),
                                             );
                                           }).toList(),
@@ -907,22 +1084,31 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 ),
 
                                 // If Accepted -> Show secret handover code
-                                if (status == 'accepted' && handoverCode != null && handoverCode.isNotEmpty) ...[
+                                if (status == 'accepted' &&
+                                    handoverCode != null &&
+                                    handoverCode.isNotEmpty) ...[
                                   const SizedBox(height: 10),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFECFDF5),
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                                      border: Border.all(
+                                          color: AppColors.success
+                                              .withValues(alpha: 0.3)),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.key, size: 16, color: AppColors.success),
+                                        const Icon(Icons.key,
+                                            size: 16, color: AppColors.success),
                                         const SizedBox(width: 6),
                                         Text(
                                           'Mã nhận đồ bí mật: $handoverCode',
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: AppColors.success),
                                         ),
                                       ],
                                     ),
@@ -930,11 +1116,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 ],
 
                                 // Admin note if exists
-                                if (adminNote != null && adminNote.isNotEmpty) ...[
+                                if (adminNote != null &&
+                                    adminNote.isNotEmpty) ...[
                                   const SizedBox(height: 6),
                                   Text(
                                     'Ghi chú Admin: $adminNote',
-                                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                        color: AppColors.textSecondary),
                                   ),
                                 ],
 
@@ -951,12 +1141,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                   children: [
                                     if (postId != null)
                                       TextButton.icon(
-                                        onPressed: () => context.push('/post/$postId'),
-                                        icon: const Icon(Icons.visibility_outlined, size: 15),
-                                        label: const Text('Xem tin gốc', style: TextStyle(fontSize: 12)),
+                                        onPressed: () =>
+                                            context.push('/post/$postId'),
+                                        icon: const Icon(
+                                            Icons.visibility_outlined,
+                                            size: 15),
+                                        label: const Text('Xem tin gốc',
+                                            style: TextStyle(fontSize: 12)),
                                         style: TextButton.styleFrom(
                                           foregroundColor: AppColors.primary,
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 4),
                                           visualDensity: VisualDensity.compact,
                                         ),
                                       )
@@ -967,52 +1162,102 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                       children: [
                                         if (status == 'pending') ...[
                                           OutlinedButton(
-                                            onPressed: () => _showRejectClaimDialog(claimId, claimantName),
+                                            onPressed: () =>
+                                                _showRejectClaimDialog(
+                                                    claimId, claimantName),
                                             style: OutlinedButton.styleFrom(
                                               foregroundColor: AppColors.error,
-                                              side: const BorderSide(color: AppColors.error),
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                              visualDensity: VisualDensity.compact,
+                                              side: const BorderSide(
+                                                  color: AppColors.error),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
-                                            child: const Text('Từ chối', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                            child: const Text('Từ chối',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12)),
                                           ),
                                           const SizedBox(width: 8),
                                           ElevatedButton.icon(
-                                            onPressed: () => _confirmAcceptClaim(claimId, postTitle, claimantName),
-                                            icon: const Icon(Icons.check_circle_outline, size: 15, color: Colors.white),
+                                            onPressed: () =>
+                                                _confirmAcceptClaim(claimId,
+                                                    postTitle, claimantName),
+                                            icon: const Icon(
+                                                Icons.check_circle_outline,
+                                                size: 15,
+                                                color: Colors.white),
                                             label: const Text(
                                               'Duyệt minh chứng',
-                                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white,
+                                                  fontSize: 12),
                                             ),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: const Color(0xFF2563EB),
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                              visualDensity: VisualDensity.compact,
+                                              backgroundColor:
+                                                  const Color(0xFF2563EB),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
                                           ),
                                         ] else if (status == 'accepted') ...[
                                           OutlinedButton(
-                                            onPressed: () => _confirmCancelHandover(claimId, postTitle, claimantName),
+                                            onPressed: () =>
+                                                _confirmCancelHandover(claimId,
+                                                    postTitle, claimantName),
                                             style: OutlinedButton.styleFrom(
-                                              foregroundColor: const Color(0xFF64748B),
-                                              side: const BorderSide(color: Color(0xFFCBD5E1)),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                              visualDensity: VisualDensity.compact,
+                                              foregroundColor:
+                                                  const Color(0xFF64748B),
+                                              side: const BorderSide(
+                                                  color: Color(0xFFCBD5E1)),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 6),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
-                                            child: const Text('Hủy duyệt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                            child: const Text('Hủy duyệt',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12)),
                                           ),
                                           const SizedBox(width: 8),
                                           ElevatedButton.icon(
-                                            onPressed: () => _showConfirmHandoverDialog(claimId, postTitle, claimantName, handoverCode),
-                                            icon: const Icon(Icons.handshake_outlined, size: 15, color: Colors.white),
+                                            onPressed: () =>
+                                                _showConfirmHandoverDialog(
+                                                    claimId,
+                                                    postTitle,
+                                                    claimantName,
+                                                    handoverCode),
+                                            icon: const Icon(
+                                                Icons.handshake_outlined,
+                                                size: 15,
+                                                color: Colors.white),
                                             label: const Text(
                                               'Xác nhận trao đồ',
-                                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white,
+                                                  fontSize: 12),
                                             ),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: AppColors.success,
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                              visualDensity: VisualDensity.compact,
+                                              backgroundColor:
+                                                  AppColors.success,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
                                           ),
                                         ],
@@ -1034,165 +1279,183 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   }
 
   Widget _buildUsersTab() {
-  return Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: TextField(
-          decoration: const InputDecoration(
-            hintText: 'Tìm theo tên, email hoặc MSSV',
-            prefixIcon: Icon(Icons.search),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (value) {
-            _userSearchDebounce?.cancel();
-            _userSearchDebounce = Timer(
-              const Duration(milliseconds: 350),
-              () {
-                if (!mounted) return;
-                setState(() => _userSearchQuery = value.trim());
-              },
-            );
-          },
-        ),
-      ),
-      Expanded(
-        child: FutureBuilder(
-      future: ref.read(dioClientProvider).dio.get(
-        '/admin/users',
-        queryParameters: {
-          'q': _userSearchQuery,
-          'page': 1,
-          'limit': 50,
-        },
-      ),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return _buildTabError('Lỗi tải danh sách người dùng', snapshot.error, () => setState(() {}));
-        }
-        final rawUsers = (snapshot.data?.data as List<dynamic>?) ?? [];
-        final users = rawUsers.where((u) => u['role'] != 'admin').toList();
-
-        if (users.isEmpty) {
-          return const Center(
-            child: Text(
-              'Không có tài khoản người dùng nào',
-              style: TextStyle(color: AppColors.textSecondary),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Tìm theo tên, email hoặc MSSV',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
             ),
-          );
-        }
+            onChanged: (value) {
+              _userSearchDebounce?.cancel();
+              _userSearchDebounce = Timer(
+                const Duration(milliseconds: 350),
+                () {
+                  if (!mounted) return;
+                  setState(() => _userSearchQuery = value.trim());
+                },
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder(
+            future: ref.read(dioClientProvider).dio.get(
+              '/admin/users',
+              queryParameters: {
+                'q': _userSearchQuery,
+                'page': 1,
+                'limit': 50,
+              },
+            ),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _buildTabError('Lỗi tải danh sách người dùng',
+                    snapshot.error, () => setState(() {}));
+              }
+              final rawUsers = (snapshot.data?.data as List<dynamic>?) ?? [];
+              final users =
+                  rawUsers.where((u) => u['role'] != 'admin').toList();
 
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          itemCount: users.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final u = users[index];
-            final userId = u['id'];
-            final name = (u['full_name'] as String?) ?? '';
-            final email = (u['email'] as String?) ?? '';
-            final avatarUrl = (u['avatar_url'] as String?)?.trim();
-            final userCode = (u['user_code'] as String?)?.trim();
-            final department = (u['department'] as String?)?.trim();
-            final repScore = (u['reputation_score'] as int?) ?? 0;
-            final isActive = (u['is_active'] as bool?) ?? true;
-
-            return ListTile(
-              contentPadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-              leading: CircleAvatar(
-                radius: 22,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                    ? CachedNetworkImageProvider(avatarUrl)
-                    : null,
-                child: (avatarUrl == null || avatarUrl.isEmpty)
-                    ? Text(
-                        name.isNotEmpty ? name[0].toUpperCase() : '?',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
-                      )
-                    : null,
-              ),
-              title: Text(
-                name.isNotEmpty ? name : 'Người dùng',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 2),
-                  Text(
-                    email,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              if (users.isEmpty) {
+                return const Center(
+                  child: Text(
+                    'Không có tài khoản người dùng nào',
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
-                  if (userCode != null && userCode.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                );
+              }
+
+              return ListView.separated(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                itemCount: users.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final u = users[index];
+                  final userId = u['id'];
+                  final name = (u['full_name'] as String?) ?? '';
+                  final email = (u['email'] as String?) ?? '';
+                  final avatarUrl = (u['avatar_url'] as String?)?.trim();
+                  final userCode = (u['user_code'] as String?)?.trim();
+                  final department = (u['department'] as String?)?.trim();
+                  final repScore = (u['reputation_score'] as int?) ?? 0;
+                  final isActive = (u['is_active'] as bool?) ?? true;
+
+                  return ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                    leading: CircleAvatar(
+                      radius: 22,
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                      backgroundImage:
+                          (avatarUrl != null && avatarUrl.isNotEmpty)
+                              ? CachedNetworkImageProvider(avatarUrl)
+                              : null,
+                      child: (avatarUrl == null || avatarUrl.isEmpty)
+                          ? Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : '?',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary),
+                            )
+                          : null,
+                    ),
+                    title: Text(
+                      name.isNotEmpty ? name : 'Người dùng',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 2),
+                        Text(
+                          email,
+                          style: const TextStyle(
+                              fontSize: 13, color: AppColors.textSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (userCode != null && userCode.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'MSSV: $userCode${department != null && department.isNotEmpty ? ' • $department' : ''}',
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Text(
+                            '⭐ $repScore điểm',
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFB45309)),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      '⭐ $repScore điểm',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isActive ? 'Hoạt động' : 'Đã khóa',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color:
+                                isActive ? AppColors.success : AppColors.error,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Switch(
+                          value: isActive,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: (val) => _toggleUserActive(userId),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isActive ? 'Hoạt động' : 'Đã khóa',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isActive ? AppColors.success : AppColors.error,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Switch(
-                    value: isActive,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    activeThumbColor: AppColors.primary,
-                    onChanged: (val) => _toggleUserActive(userId),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
+                  );
                 },
+              );
+            },
+          ),
         ),
-      ),
-    ],
-  );
-}
+      ],
+    );
+  }
 
-  Future<void> _reviewPost(int postId, String decision, [String? reason]) async {
+  Future<void> _reviewPost(int postId, String decision,
+      [String? reason]) async {
     try {
       await ref.read(dioClientProvider).dio.patch(
         '/admin/posts/$postId/review',
         data: {
           'decision': decision,
           'reason': decision == 'reject'
-              ? (reason?.trim().isNotEmpty == true ? reason!.trim() : 'Không phù hợp quy định trường')
+              ? (reason?.trim().isNotEmpty == true
+                  ? reason!.trim()
+                  : 'Không phù hợp quy định trường')
               : null,
         },
       );
@@ -1202,7 +1465,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             content: Text(decision == 'approve'
                 ? 'Đã phê duyệt bài viết #$postId thành công'
                 : 'Đã từ chối bài viết #$postId'),
-            backgroundColor: decision == 'approve' ? AppColors.success : AppColors.error,
+            backgroundColor:
+                decision == 'approve' ? AppColors.success : AppColors.error,
           ),
         );
         setState(() {});
@@ -1210,7 +1474,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi xử lý bài viết: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Lỗi xử lý bài viết: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -1220,8 +1486,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Quản trị viên xóa bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text('Bạn có chắc chắn muốn xóa bài viết "$title" khỏi hệ thống?\n\nThao tác này sẽ xóa vĩnh viễn bài đăng và ảnh liên quan.'),
+        title: const Text('Quản trị viên xóa bài viết',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text(
+            'Bạn có chắc chắn muốn xóa bài viết "$title" khỏi hệ thống?\n\nThao tác này sẽ xóa vĩnh viễn bài đăng và ảnh liên quan.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -1233,7 +1501,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               Navigator.pop(ctx);
               _deletePostAdmin(postId);
             },
-            child: const Text('Xóa bài', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Xóa bài',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1255,7 +1525,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi xóa bài viết: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Lỗi xóa bài viết: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -1265,8 +1537,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận phê duyệt', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text('Bạn có chắc chắn muốn phê duyệt bài viết "$title" để hiển thị công khai lên bảng tin?'),
+        title: const Text('Xác nhận phê duyệt',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text(
+            'Bạn có chắc chắn muốn phê duyệt bài viết "$title" để hiển thị công khai lên bảng tin?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -1278,7 +1552,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               Navigator.pop(ctx);
               _reviewPost(postId, 'approve');
             },
-            child: const Text('Phê duyệt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Phê duyệt',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1299,15 +1575,20 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Từ chối duyệt bài viết', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          title: const Text('Từ chối duyệt bài viết',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Bài viết: "$title"', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text('Bài viết: "$title"',
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary)),
                 const SizedBox(height: 12),
-                const Text('Lý do từ chối:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const Text('Lý do từ chối:',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -1320,15 +1601,20 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                           r,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? Colors.white : AppColors.textPrimary,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.textPrimary,
                           ),
                         ),
                         selected: isSelected,
                         selectedColor: AppColors.error,
                         checkmarkColor: Colors.white,
                         onSelected: (selected) {
-                          if (selected) setDialogState(() => selectedReason = r);
+                          if (selected)
+                            setDialogState(() => selectedReason = r);
                         },
                       );
                     }),
@@ -1337,15 +1623,20 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         'Lý do khác...',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: selectedReason == 'khac' ? FontWeight.bold : FontWeight.normal,
-                          color: selectedReason == 'khac' ? Colors.white : AppColors.textPrimary,
+                          fontWeight: selectedReason == 'khac'
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: selectedReason == 'khac'
+                              ? Colors.white
+                              : AppColors.textPrimary,
                         ),
                       ),
                       selected: selectedReason == 'khac',
                       selectedColor: AppColors.error,
                       checkmarkColor: Colors.white,
                       onSelected: (selected) {
-                        if (selected) setDialogState(() => selectedReason = 'khac');
+                        if (selected)
+                          setDialogState(() => selectedReason = 'khac');
                       },
                     ),
                   ],
@@ -1358,7 +1649,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       decoration: const InputDecoration(
                         hintText: 'Nhập lý do cụ thể gửi tới người đăng...',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       ),
                       maxLines: 2,
                     ),
@@ -1375,12 +1667,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
               onPressed: () {
                 final reason = selectedReason == 'khac'
-                    ? (reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : 'Không phù hợp quy định')
+                    ? (reasonController.text.trim().isNotEmpty
+                        ? reasonController.text.trim()
+                        : 'Không phù hợp quy định')
                     : selectedReason;
                 Navigator.pop(ctx);
                 _reviewPost(postId, 'reject', reason);
               },
-              child: const Text('Xác nhận từ chối', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Xác nhận từ chối',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -1389,16 +1685,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
   }
 
   void _confirmAcceptClaim(int claimId, String postTitle, String claimantName) {
-    final noteController = TextEditingController(text: 'Minh chứng hợp lệ, đã duyệt cho nhận đồ');
+    final noteController =
+        TextEditingController(text: 'Minh chứng hợp lệ, đã duyệt cho nhận đồ');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Duyệt minh chứng nhận đồ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Duyệt minh chứng nhận đồ',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Xác nhận duyệt minh chứng của $claimantName cho bài "$postTitle"?'),
+            Text(
+                'Xác nhận duyệt minh chứng của $claimantName cho bài "$postTitle"?'),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(10),
@@ -1409,7 +1708,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               ),
               child: const Text(
                 '• Trạng thái chuyển sang: [CHỜ TRAO TRẢ]\n• Hệ thống cấp mã nhận đồ bí mật gửi cho sinh viên qua thông báo\n• Sinh viên sẽ mang mã và thẻ SV đến nhận đồ tại quầy.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.4),
+                style: TextStyle(
+                    fontSize: 12, color: Color(0xFF1E40AF), height: 1.4),
               ),
             ),
             const SizedBox(height: 12),
@@ -1430,7 +1730,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             child: const Text('Hủy'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB)),
             onPressed: () async {
               Navigator.pop(ctx);
               try {
@@ -1443,19 +1744,24 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   showDialog(
                     context: context,
                     builder: (c) => AlertDialog(
-                      title: const Text('Đã duyệt minh chứng!', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                      title: const Text('Đã duyệt minh chứng!',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2563EB))),
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Đã chuyển bài viết sang trạng thái [CHỜ TRAO TRẢ].'),
+                          const Text(
+                              'Đã chuyển bài viết sang trạng thái [CHỜ TRAO TRẢ].'),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFF93C5FD)),
+                              border:
+                                  Border.all(color: const Color(0xFF93C5FD)),
                             ),
                             child: Row(
                               children: [
@@ -1463,17 +1769,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 const SizedBox(width: 8),
                                 Text(
                                   'Mã nhận đồ: $code',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E40AF)),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Color(0xFF1E40AF)),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text('Sinh viên đã nhận được thông báo kèm mã để đến quầy nhận đồ.'),
+                          const Text(
+                              'Sinh viên đã nhận được thông báo kèm mã để đến quầy nhận đồ.'),
                         ],
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Đóng')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(c),
+                            child: const Text('Đóng')),
                       ],
                     ),
                   );
@@ -1482,25 +1794,32 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lỗi duyệt minh chứng: $e'), backgroundColor: AppColors.error),
+                    SnackBar(
+                        content: Text('Lỗi duyệt minh chứng: $e'),
+                        backgroundColor: AppColors.error),
                   );
                 }
               }
             },
-            child: const Text('Duyệt & Cấp mã', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Duyệt & Cấp mã',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  void _showConfirmHandoverDialog(int claimId, String postTitle, String claimantName, String? expectedCode) {
+  void _showConfirmHandoverDialog(int claimId, String postTitle,
+      String claimantName, String? expectedCode) {
     final codeController = TextEditingController(text: expectedCode ?? '');
-    final noteController = TextEditingController(text: 'Đã nhận đồ trực tiếp tại quầy, đối chiếu thẻ SV hợp lệ');
+    final noteController = TextEditingController(
+        text: 'Đã nhận đồ trực tiếp tại quầy, đối chiếu thẻ SV hợp lệ');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận trao trả tại quầy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Xác nhận trao trả tại quầy',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1517,7 +1836,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 ),
                 child: const Text(
                   '• Đối chiếu mã 6 số do sinh viên cung cấp\n• Hoàn tất chuyển bài viết sang [ĐÃ TRAO TRẢ]\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF065F46), height: 1.4),
+                  style: TextStyle(
+                      fontSize: 12, color: Color(0xFF065F46), height: 1.4),
                 ),
               ),
               const SizedBox(height: 14),
@@ -1555,7 +1875,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               final inputCode = codeController.text.trim();
               if (inputCode.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Vui lòng nhập mã nhận đồ để đối chiếu')),
+                  const SnackBar(
+                      content: Text('Vui lòng nhập mã nhận đồ để đối chiếu')),
                 );
                 return;
               }
@@ -1572,18 +1893,25 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   showDialog(
                     context: context,
                     builder: (c) => AlertDialog(
-                      title: const Text('Hoàn tất trao trả!', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+                      title: const Text('Hoàn tất trao trả!',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.success)),
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Đã trao trả món đồ "$postTitle" cho $claimantName thành công!'),
+                          Text(
+                              'Đã trao trả món đồ "$postTitle" cho $claimantName thành công!'),
                           const SizedBox(height: 12),
-                          const Text('• Trạng thái bài viết: ĐÃ TRAO TRẢ\n• Điểm uy tín người nhặt: +10 điểm'),
+                          const Text(
+                              '• Trạng thái bài viết: ĐÃ TRAO TRẢ\n• Điểm uy tín người nhặt: +10 điểm'),
                         ],
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Đóng')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(c),
+                            child: const Text('Đóng')),
                       ],
                     ),
                   );
@@ -1592,23 +1920,29 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lỗi xác nhận trao trả: $e'), backgroundColor: AppColors.error),
+                    SnackBar(
+                        content: Text('Lỗi xác nhận trao trả: $e'),
+                        backgroundColor: AppColors.error),
                   );
                 }
               }
             },
-            child: const Text('Xác nhận trao đồ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Xác nhận trao đồ',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  void _confirmCancelHandover(int claimId, String postTitle, String claimantName) {
+  void _confirmCancelHandover(
+      int claimId, String postTitle, String claimantName) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hủy duyệt trao trả', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Hủy duyệt trao trả',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         content: Text(
           'Bạn có chắc chắn muốn hủy duyệt yêu cầu của $claimantName cho bài "$postTitle"?\n\nBài viết sẽ quay lại danh sách tiếp nhận yêu cầu để những người khác có thể nhận lại.',
         ),
@@ -1624,23 +1958,32 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               try {
                 await ref.read(dioClientProvider).dio.patch(
                   '/admin/claims/$claimId/cancel-handover',
-                  data: {'admin_note': 'Hủy duyệt do quá hạn nhận đồ hoặc thông tin không khớp'},
+                  data: {
+                    'admin_note':
+                        'Hủy duyệt do quá hạn nhận đồ hoặc thông tin không khớp'
+                  },
                 );
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Đã hủy duyệt và mở lại bài viết'), backgroundColor: AppColors.success),
+                    const SnackBar(
+                        content: Text('Đã hủy duyệt và mở lại bài viết'),
+                        backgroundColor: AppColors.success),
                   );
                   setState(() {});
                 }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lỗi hủy duyệt: $e'), backgroundColor: AppColors.error),
+                    SnackBar(
+                        content: Text('Lỗi hủy duyệt: $e'),
+                        backgroundColor: AppColors.error),
                   );
                 }
               }
             },
-            child: const Text('Hủy duyệt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Hủy duyệt',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1661,13 +2004,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('Từ chối yêu cầu của $claimantName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          title: Text('Từ chối yêu cầu của $claimantName',
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Chọn lý do từ chối yêu cầu nhận đồ:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const Text('Chọn lý do từ chối yêu cầu nhận đồ:',
+                    style: TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary)),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
@@ -1678,15 +2025,20 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                             r,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: selectedReason == r ? FontWeight.bold : FontWeight.normal,
-                              color: selectedReason == r ? Colors.white : AppColors.textPrimary,
+                              fontWeight: selectedReason == r
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: selectedReason == r
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
                             ),
                           ),
                           selected: selectedReason == r,
                           selectedColor: AppColors.error,
                           checkmarkColor: Colors.white,
                           onSelected: (selected) {
-                            if (selected) setDialogState(() => selectedReason = r);
+                            if (selected)
+                              setDialogState(() => selectedReason = r);
                           },
                         )),
                     ChoiceChip(
@@ -1694,15 +2046,20 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         'Lý do khác...',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: selectedReason == 'khac' ? FontWeight.bold : FontWeight.normal,
-                          color: selectedReason == 'khac' ? Colors.white : AppColors.textPrimary,
+                          fontWeight: selectedReason == 'khac'
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: selectedReason == 'khac'
+                              ? Colors.white
+                              : AppColors.textPrimary,
                         ),
                       ),
                       selected: selectedReason == 'khac',
                       selectedColor: AppColors.error,
                       checkmarkColor: Colors.white,
                       onSelected: (selected) {
-                        if (selected) setDialogState(() => selectedReason = 'khac');
+                        if (selected)
+                          setDialogState(() => selectedReason = 'khac');
                       },
                     ),
                   ],
@@ -1715,7 +2072,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       decoration: const InputDecoration(
                         hintText: 'Nhập lý do cụ thể gửi tới người nhận...',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       ),
                       maxLines: 2,
                     ),
@@ -1732,12 +2090,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
               onPressed: () {
                 final reason = selectedReason == 'khac'
-                    ? (reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : 'Minh chứng không hợp lệ')
+                    ? (reasonController.text.trim().isNotEmpty
+                        ? reasonController.text.trim()
+                        : 'Minh chứng không hợp lệ')
                     : selectedReason;
                 Navigator.pop(ctx);
                 _rejectClaim(claimId, reason);
               },
-              child: const Text('Xác nhận từ chối', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Xác nhận từ chối',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -1763,7 +2125,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi từ chối yêu cầu: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Lỗi từ chối yêu cầu: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -1771,7 +2135,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
 
   Future<void> _toggleUserActive(int userId) async {
     try {
-      await ref.read(dioClientProvider).dio.patch('/admin/users/$userId/toggle-active');
+      await ref
+          .read(dioClientProvider)
+          .dio
+          .patch('/admin/users/$userId/toggle-active');
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) {
@@ -1793,11 +2160,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               Expanded(
                 child: SegmentedButton<int>(
                   segments: const [
-                    ButtonSegment(value: 0, label: Text('Danh mục'), icon: Icon(Icons.category_outlined)),
-                    ButtonSegment(value: 1, label: Text('Địa điểm'), icon: Icon(Icons.place_outlined)),
+                    ButtonSegment(
+                        value: 0,
+                        label: Text('Danh mục'),
+                        icon: Icon(Icons.category_outlined)),
+                    ButtonSegment(
+                        value: 1,
+                        label: Text('Địa điểm'),
+                        icon: Icon(Icons.place_outlined)),
                   ],
                   selected: {_masterSegment},
-                  onSelectionChanged: (set) => setState(() => _masterSegment = set.first),
+                  onSelectionChanged: (set) =>
+                      setState(() => _masterSegment = set.first),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1806,7 +2180,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 label: Text(_masterSegment == 0 ? 'Thêm mục' : 'Thêm vị trí'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
                 onPressed: () {
                   if (_masterSegment == 0) {
@@ -1820,7 +2195,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           ),
         ),
         Expanded(
-          child: _masterSegment == 0 ? _buildCategoriesList() : _buildLocationsList(),
+          child: _masterSegment == 0
+              ? _buildCategoriesList()
+              : _buildLocationsList(),
         ),
       ],
     );
@@ -1852,21 +2229,28 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             final icon = cat['icon'] ?? 'folder';
 
             return Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                  child: Icon(CategoryIconHelper.getIcon(icon), color: AppColors.primary),
+                  child: Icon(CategoryIconHelper.getIcon(icon),
+                      color: AppColors.primary),
                 ),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('Biểu tượng: ${CategoryIconHelper.getLabel(icon)}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                title: Text(name,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                    'Biểu tượng: ${CategoryIconHelper.getLabel(icon)}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary)),
                 trailing: Row(
                   mainAxisSize: minAxisSize(),
                   children: [
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, color: Colors.blue),
                       tooltip: 'Sửa',
-                      onPressed: () => _showCategoryDialog(id: id, name: name, icon: icon),
+                      onPressed: () =>
+                          _showCategoryDialog(id: id, name: name, icon: icon),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
@@ -1909,13 +2293,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             final desc = loc['description'] ?? 'Khuôn viên trường';
 
             return Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: Colors.orange.withValues(alpha: 0.1),
                   child: const Icon(Icons.place, color: Colors.orange),
                 ),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(name,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text(desc, style: const TextStyle(fontSize: 12)),
                 trailing: Row(
                   mainAxisSize: minAxisSize(),
@@ -1923,7 +2309,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, color: Colors.blue),
                       tooltip: 'Sửa',
-                      onPressed: () => _showLocationDialog(id: id, name: name, description: loc['description']),
+                      onPressed: () => _showLocationDialog(
+                          id: id, name: name, description: loc['description']),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
@@ -1950,7 +2337,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(id == null ? 'Thêm Danh mục mới' : 'Sửa Danh mục'),
           content: SizedBox(
             width: 360,
@@ -1968,7 +2356,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Chọn biểu tượng đại diện:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Chọn biểu tượng đại diện:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Container(
                     height: 200,
@@ -1980,7 +2370,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                     padding: const EdgeInsets.all(8),
                     child: GridView.builder(
                       shrinkWrap: true,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 4,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
@@ -1989,16 +2380,21 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       itemCount: CategoryIconHelper.options.length,
                       itemBuilder: (context, idx) {
                         final opt = CategoryIconHelper.options[idx];
-                        final isSelected = selectedIcon.toLowerCase() == opt.key.toLowerCase();
+                        final isSelected =
+                            selectedIcon.toLowerCase() == opt.key.toLowerCase();
                         return InkWell(
-                          onTap: () => setDialogState(() => selectedIcon = opt.key),
+                          onTap: () =>
+                              setDialogState(() => selectedIcon = opt.key),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isSelected ? AppColors.primary : Colors.white,
+                              color:
+                                  isSelected ? AppColors.primary : Colors.white,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : Colors.grey.shade300,
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
@@ -2008,15 +2404,21 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                                 Icon(
                                   opt.icon,
                                   size: 24,
-                                  color: isSelected ? Colors.white : AppColors.primary,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.primary,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   opt.label,
                                   style: TextStyle(
                                     fontSize: 9,
-                                    color: isSelected ? Colors.white : AppColors.textPrimary,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                   ),
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
@@ -2032,14 +2434,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   const SizedBox(height: 8),
                   Text(
                     'Đang chọn: ${CategoryIconHelper.getLabel(selectedIcon)}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
             ElevatedButton(
               onPressed: () async {
                 final newName = nameCtrl.text.trim();
@@ -2047,12 +2453,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 Navigator.pop(ctx);
                 try {
                   if (id == null) {
-                    await ref.read(dioClientProvider).dio.post('/admin/categories', data: {
+                    await ref
+                        .read(dioClientProvider)
+                        .dio
+                        .post('/admin/categories', data: {
                       'name': newName,
                       'icon': selectedIcon,
                     });
                   } else {
-                    await ref.read(dioClientProvider).dio.patch('/admin/categories/$id', data: {
+                    await ref
+                        .read(dioClientProvider)
+                        .dio
+                        .patch('/admin/categories/$id', data: {
                       'name': newName,
                       'icon': selectedIcon,
                     });
@@ -2060,7 +2472,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   setState(() {});
                 } catch (e) {
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text('Lỗi: $e')));
                   }
                 }
               },
@@ -2083,13 +2496,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên vị trí/tòa nhà')),
+            TextField(
+                controller: nameCtrl,
+                decoration:
+                    const InputDecoration(labelText: 'Tên vị trí/tòa nhà')),
             const SizedBox(height: 12),
-            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Mô tả chi tiết')),
+            TextField(
+                controller: descCtrl,
+                decoration: const InputDecoration(labelText: 'Mô tả chi tiết')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
           ElevatedButton(
             onPressed: () async {
               final newName = nameCtrl.text.trim();
@@ -2097,12 +2516,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               Navigator.pop(ctx);
               try {
                 if (id == null) {
-                  await ref.read(dioClientProvider).dio.post('/admin/locations', data: {
+                  await ref
+                      .read(dioClientProvider)
+                      .dio
+                      .post('/admin/locations', data: {
                     'name': newName,
                     'description': descCtrl.text.trim(),
                   });
                 } else {
-                  await ref.read(dioClientProvider).dio.patch('/admin/locations/$id', data: {
+                  await ref
+                      .read(dioClientProvider)
+                      .dio
+                      .patch('/admin/locations/$id', data: {
                     'name': newName,
                     'description': descCtrl.text.trim(),
                   });
@@ -2110,7 +2535,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 setState(() {});
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text('Lỗi: $e')));
                 }
               }
             },
@@ -2128,7 +2554,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         title: const Text('Xác nhận xóa'),
         content: Text('Bạn có chắc muốn xóa danh mục "$name" không?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
@@ -2179,7 +2607,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
         title: const Text('Xác nhận xóa'),
         content: Text('Bạn có chắc muốn xóa địa điểm "$name" không?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
@@ -2231,7 +2661,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return _buildTabError('Lỗi nạp thống kê', snapshot.error, () => setState(() {}));
+          return _buildTabError(
+              'Lỗi nạp thống kê', snapshot.error, () => setState(() {}));
         }
         final stats = snapshot.data?.data as Map<String, dynamic>? ?? {};
         final totalPosts = stats['total_posts'] ?? 0;
@@ -2257,7 +2688,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               children: [
                 const Text(
                   'Hiện hành',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
                 GridView.count(
@@ -2300,7 +2734,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 const SizedBox(height: 24),
                 const Text(
                   'Lũy kế',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
                 GridView.count(
@@ -2343,7 +2780,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 const SizedBox(height: 24),
                 const Text(
                   'Theo trạng thái',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -2384,7 +2824,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                         color = Colors.grey;
                     }
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
@@ -2393,8 +2834,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('$label: ', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
-                          Text('$count', style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+                          Text('$label: ',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, color: color)),
+                          Text('$count',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900, color: color)),
                         ],
                       ),
                     );
@@ -2403,11 +2848,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 const SizedBox(height: 24),
                 const Text(
                   'Theo danh mục',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
                 Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -2423,19 +2872,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       return ListTile(
                         leading: CircleAvatar(
                           backgroundColor: Colors.blue.shade50,
-                          child: const Icon(Icons.category, color: AppColors.primary, size: 20),
+                          child: const Icon(Icons.category,
+                              color: AppColors.primary, size: 20),
                         ),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found', style: const TextStyle(fontSize: 12)),
+                        title: Text(name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found',
+                            style: const TextStyle(fontSize: 12)),
                         trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: Colors.blue.shade50,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             '$total tin',
-                            style: TextStyle(color: Colors.blue.shade800, fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(
+                                color: Colors.blue.shade800,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12),
                           ),
                         ),
                       );
@@ -2445,11 +2902,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 const SizedBox(height: 24),
                 const Text(
                   'Theo địa điểm',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.primary),
                 ),
                 const SizedBox(height: 12),
                 Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -2465,19 +2926,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       return ListTile(
                         leading: CircleAvatar(
                           backgroundColor: Colors.orange.shade50,
-                          child: const Icon(Icons.place, color: Colors.orange, size: 20),
+                          child: const Icon(Icons.place,
+                              color: Colors.orange, size: 20),
                         ),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found', style: const TextStyle(fontSize: 12)),
+                        title: Text(name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('Báo mất: $lost  •  Nhặt được: $found',
+                            style: const TextStyle(fontSize: 12)),
                         trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: Colors.orange.shade50,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             '$total tin',
-                            style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(
+                                color: Colors.orange.shade800,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12),
                           ),
                         ),
                       );
@@ -2520,15 +2989,21 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w500)),
               Icon(icon, color: color, size: 20),
             ],
           ),
           Text(
             value,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(
+                fontSize: 24, fontWeight: FontWeight.bold, color: color),
           ),
-          Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          Text(subtitle,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
         ],
       ),
     );
@@ -2587,7 +3062,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       (null, 'Tất cả'),
     ];
     final isCommentMode = _reportTargetSegment == 1;
-    final endpoint = isCommentMode ? '/admin/comment-reports' : '/admin/reports';
+    final endpoint =
+        isCommentMode ? '/admin/comment-reports' : '/admin/reports';
 
     return Column(
       children: [
@@ -2599,11 +3075,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             children: [
               SegmentedButton<int>(
                 segments: const [
-                  ButtonSegment<int>(value: 0, icon: Icon(Icons.article_outlined, size: 16), label: Text('Bài viết')),
-                  ButtonSegment<int>(value: 1, icon: Icon(Icons.comment_outlined, size: 16), label: Text('Bình luận')),
+                  ButtonSegment<int>(
+                      value: 0,
+                      icon: Icon(Icons.article_outlined, size: 16),
+                      label: Text('Bài viết')),
+                  ButtonSegment<int>(
+                      value: 1,
+                      icon: Icon(Icons.comment_outlined, size: 16),
+                      label: Text('Bình luận')),
                 ],
                 selected: {_reportTargetSegment},
-                onSelectionChanged: (s) => setState(() => _reportTargetSegment = s.first),
+                onSelectionChanged: (s) =>
+                    setState(() => _reportTargetSegment = s.first),
               ),
               const SizedBox(height: 8),
               SingleChildScrollView(
@@ -2616,13 +3099,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       child: ChoiceChip(
                         label: Text(opt.$2),
                         selected: selected,
-                        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+                        selectedColor:
+                            AppColors.primary.withValues(alpha: 0.14),
                         labelStyle: TextStyle(
-                          color: selected ? AppColors.primary : const Color(0xFF475569),
-                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                          color: selected
+                              ? AppColors.primary
+                              : const Color(0xFF475569),
+                          fontWeight:
+                              selected ? FontWeight.bold : FontWeight.w500,
                           fontSize: 12,
                         ),
-                        onSelected: (_) => setState(() => _reportStatusFilter = opt.$1),
+                        onSelected: (_) =>
+                            setState(() => _reportStatusFilter = opt.$1),
                       ),
                     );
                   }).toList(),
@@ -2647,7 +3135,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm', snapshot.error, () => setState(() {}));
+                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm',
+                    snapshot.error, () => setState(() {}));
               }
               final data = snapshot.data?.data as Map<String, dynamic>?;
               final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -2666,16 +3155,26 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.verified_user_outlined, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                              Icon(Icons.verified_user_outlined,
+                                  size: 64,
+                                  color:
+                                      AppColors.success.withValues(alpha: 0.7)),
                               const SizedBox(height: 12),
                               Text(
-                                isCommentMode ? 'Không có báo cáo bình luận nào' : 'Không có báo cáo bài viết nào',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                isCommentMode
+                                    ? 'Không có báo cáo bình luận nào'
+                                    : 'Không có báo cáo bài viết nào',
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary),
                               ),
                               const SizedBox(height: 4),
                               const Text(
                                 'Kéo xuống để làm mới dữ liệu',
-                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary),
                               ),
                             ],
                           ),
@@ -2693,7 +3192,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 },
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index] as Map<String, dynamic>;
@@ -2720,8 +3220,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     final post = item['post'] as Map<String, dynamic>?;
     final postTitle = (post?['title'] as String?) ?? 'Bài viết #$postId';
     final images = (post?['images'] as List<dynamic>?) ?? [];
-    final firstImage =
-        images.isNotEmpty ? (images[0]['url'] as String?) : null;
+    final firstImage = images.isNotEmpty ? (images[0]['url'] as String?) : null;
     final postStatus = (post?['status'] as String?) ?? '';
     final reportCount = (post?['report_count'] as int?) ?? 0;
     final postAuthor = post?['author'] as Map<String, dynamic>?;
@@ -2735,7 +3234,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     String formattedTime = '';
     if (createdAtStr != null) {
       try {
-        formattedTime = DateFormat('dd/MM HH:mm').format(DateTime.parse(createdAtStr).toLocal());
+        formattedTime = DateFormat('dd/MM HH:mm')
+            .format(DateTime.parse(createdAtStr).toLocal());
       } catch (_) {}
     }
 
@@ -2764,11 +3264,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 _buildPillBadge(statusLabel, statusColor),
                 _buildPillBadge(postStatusLabel, postStatusColor),
                 if (formattedTime.isNotEmpty)
-                  Text(formattedTime, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  Text(formattedTime,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.textMuted)),
               ],
-                        ),
+            ),
             const SizedBox(height: 10),
-
             if (firstImage != null && firstImage.isNotEmpty) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
@@ -2797,7 +3298,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               ),
               const SizedBox(height: 10),
             ],
-
             InkWell(
               onTap: () => context.push('/post/$postId'),
               child: Row(
@@ -2820,12 +3320,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
             const SizedBox(height: 6),
             Text(
               'Người đăng: $authorName${authorActive ? '' : ' (Đã khóa)'} • Tổng báo cáo: $reportCount',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 4),
             Text(
               'Người báo cáo: $reporterName${reporterEmail.isNotEmpty ? ' ($reporterEmail)' : ''}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             if (detail != null && detail.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -2839,7 +3341,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 ),
                 child: Text(
                   'Chi tiết: $detail',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textPrimary),
                 ),
               ),
             ],
@@ -2856,25 +3359,33 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       foregroundColor: const Color(0xFF475569),
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
                     ),
-                    onPressed: () => _handleReportAction('/admin/reports/$reportId/handle', 'dismiss'),
+                    onPressed: () => _handleReportAction(
+                        '/admin/reports/$reportId/handle', 'dismiss'),
                   ),
                   ElevatedButton.icon(
-                    icon: const Icon(Icons.visibility_off_outlined, size: 16, color: Colors.white),
-                    label: const Text('Ẩn bài viết', style: TextStyle(color: Colors.white)),
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
+                    icon: const Icon(Icons.visibility_off_outlined,
+                        size: 16, color: Colors.white),
+                    label: const Text('Ẩn bài viết',
+                        style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.warning),
                     onPressed: () => _promptHideOrDeleteReport(
                       endpoint: '/admin/reports/$reportId/handle',
                       action: 'hide_post',
                       title: 'Ẩn bài viết vi phạm',
-                      defaultReason: 'Bài viết vi phạm quy định (${_reportReasonLabel(reason)})',
+                      defaultReason:
+                          'Bài viết vi phạm quy định (${_reportReasonLabel(reason)})',
                       confirmLabel: 'Xác nhận ẩn bài',
                       confirmColor: AppColors.warning,
                     ),
                   ),
                   ElevatedButton.icon(
-                    icon: const Icon(Icons.delete_forever_outlined, size: 16, color: Colors.white),
-                    label: const Text('Xóa bài', style: TextStyle(color: Colors.white)),
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                    icon: const Icon(Icons.delete_forever_outlined,
+                        size: 16, color: Colors.white),
+                    label: const Text('Xóa bài',
+                        style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.error),
                     onPressed: () => _promptHideOrDeleteReport(
                       endpoint: '/admin/reports/$reportId/handle',
                       action: 'delete_post',
@@ -2884,11 +3395,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                       confirmColor: AppColors.error,
                     ),
                   ),
-                  if (authorId != null && authorId != currentAdminId && authorActive)
+                  if (authorId != null &&
+                      authorId != currentAdminId &&
+                      authorActive)
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.lock_outline, size: 16, color: AppColors.error),
-                      label: const Text('Khóa tài khoản', style: TextStyle(color: AppColors.error)),
-                      style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                      icon: const Icon(Icons.lock_outline,
+                          size: 16, color: AppColors.error),
+                      label: const Text('Khóa tài khoản',
+                          style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.error)),
                       onPressed: () => _confirmLockAuthor(authorId, authorName),
                     ),
                 ],
@@ -2911,7 +3427,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     final content = (comment?['content'] as String?) ?? '';
     final commentAuthor = comment?['user'] as Map<String, dynamic>?;
     final authorId = commentAuthor?['id'] as int?;
-    final authorName = (commentAuthor?['full_name'] as String?) ?? 'Người bình luận';
+    final authorName =
+        (commentAuthor?['full_name'] as String?) ?? 'Người bình luận';
     final authorActive = (commentAuthor?['is_active'] as bool?) ?? true;
     final reporter = item['reporter'] as Map<String, dynamic>?;
     final reporterName = (reporter?['full_name'] as String?) ?? 'Người báo cáo';
@@ -2919,7 +3436,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     String formattedTime = '';
     if (createdAtStr != null) {
       try {
-        formattedTime = DateFormat('dd/MM HH:mm').format(DateTime.parse(createdAtStr).toLocal());
+        formattedTime = DateFormat('dd/MM HH:mm')
+            .format(DateTime.parse(createdAtStr).toLocal());
       } catch (_) {}
     }
 
@@ -2945,7 +3463,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 _buildPillBadge(statusLabel, statusColor),
                 const Spacer(),
                 if (formattedTime.isNotEmpty)
-                  Text(formattedTime, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  Text(formattedTime,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.textMuted)),
               ],
             ),
             const SizedBox(height: 10),
@@ -2959,17 +3479,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
               ),
               child: Text(
                 '"$content"',
-                style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textPrimary),
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.textPrimary),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Tác giả bình luận: $authorName${authorActive ? '' : ' (Đã khóa)'} • Người báo cáo: $reporterName',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             if (detail != null && detail.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text('Ghi chú: $detail', style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+              Text('Ghi chú: $detail',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textPrimary)),
             ],
             if (postId != null) ...[
               const SizedBox(height: 6),
@@ -2978,7 +3504,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Xem bài viết chứa bình luận', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    Text('Xem bài viết chứa bình luận',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600)),
                     SizedBox(width: 4),
                     Icon(Icons.open_in_new, size: 14, color: AppColors.primary),
                   ],
@@ -2994,26 +3524,36 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
                   OutlinedButton.icon(
                     icon: const Icon(Icons.close, size: 16),
                     label: const Text('Bỏ qua'),
-                    onPressed: () => _handleReportAction('/admin/comment-reports/$reportId/handle', 'dismiss'),
+                    onPressed: () => _handleReportAction(
+                        '/admin/comment-reports/$reportId/handle', 'dismiss'),
                   ),
                   ElevatedButton.icon(
-                    icon: const Icon(Icons.delete_forever_outlined, size: 16, color: Colors.white),
-                    label: const Text('Xóa bình luận', style: TextStyle(color: Colors.white)),
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                    icon: const Icon(Icons.delete_forever_outlined,
+                        size: 16, color: Colors.white),
+                    label: const Text('Xóa bình luận',
+                        style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.error),
                     onPressed: () => _promptHideOrDeleteReport(
                       endpoint: '/admin/comment-reports/$reportId/handle',
                       action: 'delete_comment',
                       title: 'Xóa bình luận vi phạm',
-                      defaultReason: 'Bình luận vi phạm quy định (${_reportReasonLabel(reason)})',
+                      defaultReason:
+                          'Bình luận vi phạm quy định (${_reportReasonLabel(reason)})',
                       confirmLabel: 'Xóa bình luận',
                       confirmColor: AppColors.error,
                     ),
                   ),
-                  if (authorId != null && authorId != currentAdminId && authorActive)
+                  if (authorId != null &&
+                      authorId != currentAdminId &&
+                      authorActive)
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.lock_outline, size: 16, color: AppColors.error),
-                      label: const Text('Khóa tài khoản', style: TextStyle(color: AppColors.error)),
-                      style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                      icon: const Icon(Icons.lock_outline,
+                          size: 16, color: AppColors.error),
+                      label: const Text('Khóa tài khoản',
+                          style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.error)),
                       onPressed: () => _confirmLockAuthor(authorId, authorName),
                     ),
                 ],
@@ -3034,7 +3574,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
       ),
       child: Text(
         label,
-        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11),
+        style:
+            TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11),
       ),
     );
   }
@@ -3043,24 +3584,35 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Khóa tài khoản vi phạm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        content: Text('Bạn có chắc muốn khóa tài khoản "$userName"? Người dùng này sẽ bị đăng xuất và không thể đăng bài nữa.'),
+        title: const Text('Khóa tài khoản vi phạm',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text(
+            'Bạn có chắc muốn khóa tài khoản "$userName"? Người dùng này sẽ bị đăng xuất và không thể đăng bài nữa.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Khóa tài khoản', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Khóa tài khoản',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
     if (confirmed != true) return;
     try {
-      await ref.read(dioClientProvider).dio.patch('/admin/users/$userId/toggle-active');
+      await ref
+          .read(dioClientProvider)
+          .dio
+          .patch('/admin/users/$userId/toggle-active');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã khóa tài khoản $userName'), backgroundColor: AppColors.success),
+        SnackBar(
+            content: Text('Đã khóa tài khoản $userName'),
+            backgroundColor: AppColors.success),
       );
       setState(() {});
     } catch (e) {
@@ -3087,7 +3639,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         content: TextField(
           controller: reasonCtrl,
           maxLines: 3,
@@ -3097,11 +3650,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
             onPressed: () => Navigator.pop(ctx, reasonCtrl.text.trim()),
-            child: Text(confirmLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(confirmLabel,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -3112,7 +3668,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> with Sing
     }
   }
 
-  Future<void> _handleReportAction(String endpoint, String action, {String? reason}) async {
+  Future<void> _handleReportAction(String endpoint, String action,
+      {String? reason}) async {
     try {
       final res = await ref.read(dioClientProvider).dio.patch(
         endpoint,
