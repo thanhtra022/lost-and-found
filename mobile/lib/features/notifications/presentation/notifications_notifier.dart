@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/notification_model.dart';
@@ -7,12 +8,14 @@ class NotificationsState {
   final List<NotificationModel> notifications;
   final int unreadCount;
   final String? errorMessage;
+  final bool isAccountDisabled;
 
   const NotificationsState({
     this.isLoading = false,
     this.notifications = const [],
     this.unreadCount = 0,
     this.errorMessage,
+    this.isAccountDisabled = false,
   });
 
   NotificationsState copyWith({
@@ -20,12 +23,14 @@ class NotificationsState {
     List<NotificationModel>? notifications,
     int? unreadCount,
     String? errorMessage,
+    bool? isAccountDisabled,
   }) {
     return NotificationsState(
       isLoading: isLoading ?? this.isLoading,
       notifications: notifications ?? this.notifications,
       unreadCount: unreadCount ?? this.unreadCount,
       errorMessage: errorMessage,
+      isAccountDisabled: isAccountDisabled ?? this.isAccountDisabled,
     );
   }
 }
@@ -75,11 +80,23 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
         notifications: list,
         unreadCount: unread,
         errorMessage: null,
+        isAccountDisabled: false,
       );
     } catch (e) {
+      final body = e is DioException ? e.response?.data : null;
+      final errorData = body is Map ? body['error'] : null;
+      final errorCode = errorData is Map ? errorData['code'] : null;
+      final accountDisabled = errorCode == 'ACCOUNT_DISABLED';
+
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Không thể tải thông báo: $e',
+        notifications:
+            accountDisabled ? const <NotificationModel>[] : null,
+        unreadCount: accountDisabled ? 0 : null,
+        isAccountDisabled: accountDisabled,
+        errorMessage: accountDisabled
+            ? 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'
+            : 'Không thể tải thông báo. Vui lòng kiểm tra kết nối và thử lại.',
       );
     }
   }

@@ -102,6 +102,12 @@ class ClaimService:
                 message="Món đồ này đang trong quá trình trao trả cho một yêu cầu khác",
             )
 
+        if post.status != PostStatus.APPROVED:
+            raise ConflictException(
+                code="POST_NOT_APPROVED",
+                message="Món đồ này chưa được duyệt để nhận lại"
+            )
+
         handover_code = ClaimService.generate_handover_code()
         claim.status = ClaimStatus.ACCEPTED
         claim.handover_code = handover_code
@@ -120,6 +126,58 @@ class ClaimService:
             body=f"Minh chứng bài '{post.title}' của bạn đã khớp! Mã nhận đồ tại quầy là: {handover_code}. Vui lòng mang thẻ SV/CCCD đến nhận đồ.",
             data={"post_id": post.id, "claim_id": claim.id, "handover_code": handover_code},
         )
+
+        db.commit()
+        db.refresh(claim)
+        return claim
+
+    @staticmethod
+    def reject_claim(
+        db: Session,
+        claim_id: int,
+        admin_id: int,
+        reason: str,
+    ) -> ClaimRequest:
+        claim = db.scalar(
+            select(ClaimRequest)
+            .where(ClaimRequest.id == claim_id)
+            .with_for_update()
+        )
+
+        if not claim:
+            raise NotFoundException(
+                code="CLAIM_NOT_FOUND",
+                message="Không tìm thấy yêu cầu nhận đồ",
+            )
+
+        if claim.status != ClaimStatus.PENDING:
+            raise ConflictException(
+                code="CLAIM_NOT_PENDING",
+                message="Chỉ có thể từ chối yêu cầu đang chờ đối chiếu",
+            )
+
+        reason = reason.strip()
+        if not reason:
+            raise BadRequestException(
+                code="REJECT_REASON_REQUIRED",
+                message="Vui lòng nhập lý do từ chối",
+            )
+
+        claim.status = ClaimStatus.REJECTED
+        claim.admin_note = reason
+        claim.resolved_by = admin_id
+        claim.resolved_at = datetime.now(UTC)
+
+        post = db.scalar(select(Post).where(Post.id == claim.post_id))
+        if post:
+            NotificationService.create(
+                db,
+                user_id=claim.claimant_id,
+                type="claim_rejected",
+                title="Yêu cầu nhận đồ bị từ chối",
+                body=f"Yêu cầu nhận lại món đồ trong bài '{post.title}' đã bị từ chối: {reason}",
+                data={"post_id": post.id, "claim_id": claim.id},
+            )
 
         db.commit()
         db.refresh(claim)

@@ -1,11 +1,12 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.claim_request import ClaimStatus
 from app.schemas.auth import UserResponse
 from app.schemas.post import PostListItemResponse
+
 
 
 class CreateClaimRequest(BaseModel):
@@ -30,7 +31,7 @@ class ConfirmHandoverRequest(BaseModel):
 
 
 class RejectClaimRequest(BaseModel):
-    admin_note: str
+    admin_note: str = Field(min_length=1, max_length=500)
 
 
 class ClaimResponse(BaseModel):

@@ -213,6 +213,7 @@ class CommentModel {
   final String content;
   final DateTime createdAt;
   final PostAuthorModel user;
+  final bool hasReported;
 
   const CommentModel({
     required this.id,
@@ -221,6 +222,7 @@ class CommentModel {
     required this.content,
     required this.createdAt,
     required this.user,
+    this.hasReported = false,
   });
 
   factory CommentModel.fromJson(Map<String, dynamic> json) {
@@ -231,6 +233,7 @@ class CommentModel {
       content: json['content'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       user: PostAuthorModel.fromJson(json['user'] as Map<String, dynamic>),
+      hasReported: json['has_reported'] as bool? ?? false,
     );
   }
 }

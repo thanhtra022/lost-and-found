@@ -177,14 +177,26 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton(
-                      onPressed: () {
-                        ref.read(notificationsNotifierProvider.notifier).fetchNotifications(refresh: true);
-                      },
+                      onPressed: notifState.isAccountDisabled
+                          ? () async {
+                              await ref.read(authNotifierProvider.notifier).logout();
+                              if (!context.mounted) return;
+                              context.go('/auth');
+                            }
+                          : () {
+                              ref
+                                  .read(notificationsNotifierProvider.notifier)
+                                  .fetchNotifications(refresh: true);
+                            },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('Thử lại'),
+                      child: Text(
+                        notifState.isAccountDisabled
+                            ? 'Về màn hình đăng nhập'
+                            : 'Thử lại',
+                      ),
                     ),
                   ],
                 ),

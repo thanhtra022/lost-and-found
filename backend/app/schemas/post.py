@@ -136,6 +136,7 @@ class CommentResponse(BaseModel):
     content: str
     created_at: datetime
     user: PostAuthorResponse
+    has_reported: bool = False
 
 
 class AdminReportPostSummary(BaseModel):

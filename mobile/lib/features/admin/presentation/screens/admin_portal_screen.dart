@@ -3055,15 +3055,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   }
 
   Widget _buildReportsTab() {
+    final isCommentMode = _reportTargetSegment == 1;
     final filterOptions = <(String?, String)>[
       ('open', 'Chờ xử lý'),
-      ('reviewed', 'Đã xử lý'),
+      if (!isCommentMode) ('reviewed', 'Đã bị ẩn'),
       ('dismissed', 'Đã bỏ qua'),
       (null, 'Tất cả'),
     ];
-    final isCommentMode = _reportTargetSegment == 1;
-    final endpoint =
-        isCommentMode ? '/admin/comment-reports' : '/admin/reports';
+    final effectiveStatusFilter =
+        (isCommentMode && _reportStatusFilter == 'reviewed')
+            ? 'open'
+            : _reportStatusFilter;
+    final endpoint = isCommentMode ? '/admin/comment-reports' : '/admin/reports';
 
     return Column(
       children: [
@@ -3076,41 +3079,46 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               SegmentedButton<int>(
                 segments: const [
                   ButtonSegment<int>(
-                      value: 0,
-                      icon: Icon(Icons.article_outlined, size: 16),
-                      label: Text('Bài viết')),
+                    value: 0,
+                    icon: Icon(Icons.article_outlined, size: 16),
+                    label: Text('Bài viết'),
+                  ),
                   ButtonSegment<int>(
-                      value: 1,
-                      icon: Icon(Icons.comment_outlined, size: 16),
-                      label: Text('Bình luận')),
+                    value: 1,
+                    icon: Icon(Icons.comment_outlined, size: 16),
+                    label: Text('Bình luận'),
+                  ),
                 ],
                 selected: {_reportTargetSegment},
-                onSelectionChanged: (s) =>
-                    setState(() => _reportTargetSegment = s.first),
+                onSelectionChanged: (s) {
+                  final nextSegment = s.first;
+                  setState(() {
+                    _reportTargetSegment = nextSegment;
+                    // Nếu đang chọn "Đã bị ẩn" ở Bài viết rồi chuyển sang Bình luận thì quay về "Chờ xử lý"
+                    if (nextSegment == 1 && _reportStatusFilter == 'reviewed') {
+                      _reportStatusFilter = 'open';
+                    }
+                  });
+                },
               ),
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: filterOptions.map((opt) {
-                    final selected = _reportStatusFilter == opt.$1;
+                    final selected = effectiveStatusFilter == opt.$1;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                         label: Text(opt.$2),
                         selected: selected,
-                        selectedColor:
-                            AppColors.primary.withValues(alpha: 0.14),
+                        selectedColor: AppColors.primary.withValues(alpha: 0.14),
                         labelStyle: TextStyle(
-                          color: selected
-                              ? AppColors.primary
-                              : const Color(0xFF475569),
-                          fontWeight:
-                              selected ? FontWeight.bold : FontWeight.w500,
+                          color: selected ? AppColors.primary : const Color(0xFF475569),
+                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                           fontSize: 12,
                         ),
-                        onSelected: (_) =>
-                            setState(() => _reportStatusFilter = opt.$1),
+                        onSelected: (_) => setState(() => _reportStatusFilter = opt.$1),
                       ),
                     );
                   }).toList(),
@@ -3125,7 +3133,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             future: ref.read(dioClientProvider).dio.get(
               endpoint,
               queryParameters: {
-                if (_reportStatusFilter != null) 'status': _reportStatusFilter,
+                if (effectiveStatusFilter != null) 'status': effectiveStatusFilter,
                 'page': 1,
                 'limit': 50,
               },
@@ -3135,8 +3143,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm',
-                    snapshot.error, () => setState(() {}));
+                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm', snapshot.error, () => setState(() {}));
               }
               final data = snapshot.data?.data as Map<String, dynamic>?;
               final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -3155,26 +3162,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.verified_user_outlined,
-                                  size: 64,
-                                  color:
-                                      AppColors.success.withValues(alpha: 0.7)),
+                              Icon(Icons.verified_user_outlined, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
                               const SizedBox(height: 12),
                               Text(
-                                isCommentMode
-                                    ? 'Không có báo cáo bình luận nào'
-                                    : 'Không có báo cáo bài viết nào',
-                                style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary),
+                                isCommentMode ? 'Không có báo cáo bình luận nào' : 'Không có báo cáo bài viết nào',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                               ),
                               const SizedBox(height: 4),
                               const Text(
                                 'Kéo xuống để làm mới dữ liệu',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary),
+                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                               ),
                             ],
                           ),
@@ -3192,8 +3189,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 },
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index] as Map<String, dynamic>;

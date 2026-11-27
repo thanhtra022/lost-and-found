@@ -12,7 +12,8 @@ import '../../../auth/presentation/auth_notifier.dart';
 import '../../domain/post_model.dart';
 import '../posts_notifier.dart';
 
-final postDetailProvider = FutureProvider.family<PostModel, int>((ref, postId) async {
+final postDetailProvider =
+    FutureProvider.autoDispose.family<PostModel, int>((ref, postId) async {
   final repository = ref.watch(postsRepositoryProvider);
   final result = await repository.getPostDetail(postId);
   return result.when(
@@ -61,6 +62,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     res.when(
       success: (data) => setState(() {
         _comments = data;
+        _reportedCommentIds
+          ..clear()
+          ..addAll(data.where((comment) => comment.hasReported).map((comment) => comment.id));
         _loadingComments = false;
       }),
       failure: (_) => setState(() => _loadingComments = false),
@@ -545,7 +549,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       title: 'Báo cáo bài viết vi phạm',
                       onSubmit: (reason, detail) =>
                           ref.read(postsRepositoryProvider).reportPost(post.id, reason, detail),
-                      onReported: () => setState(() => _hasReported = true),
+                      onReported: () {
+                        if (!mounted) return;
+                        setState(() => _hasReported = true);
+                        ref.invalidate(postDetailProvider(post.id));
+                      },
                     );
                   },
                 ),

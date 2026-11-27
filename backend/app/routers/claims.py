@@ -190,12 +190,10 @@ def reject_claim(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ClaimResponse:
-    claim = db.scalar(select(ClaimRequest).where(ClaimRequest.id == claim_id))
-    if not claim:
-        raise NotFoundException(code="CLAIM_NOT_FOUND", message="Không tìm thấy yêu cầu nhận đồ")
-
-    claim.status = ClaimStatus.REJECTED
-    claim.admin_note = req.admin_note
-    db.commit()
-    db.refresh(claim)
+    claim = ClaimService.reject_claim(
+        db=db,
+        claim_id=claim_id,
+        admin_id=_admin.id,
+        reason=req.admin_note,
+    )
     return ClaimResponse.model_validate(claim)

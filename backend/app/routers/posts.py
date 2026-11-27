@@ -171,10 +171,17 @@ def report_post(
 def get_post_comments(
     id: int,
     db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
 ) -> list[CommentResponse]:
-    return PostService.get_comments(db=db, post_id=id, page=page, limit=limit)
+    return PostService.get_comments(
+        db=db,
+        post_id=id,
+        page=page,
+        limit=limit,
+        current_user=current_user,
+    )
 
 
 @router.post("/{id}/comments", response_model=CommentResponse, status_code=status.HTTP_201_CREATED)

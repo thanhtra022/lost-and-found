@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 build/
 .dart_tool/
+
+__pycache__/
+*.py[cod]

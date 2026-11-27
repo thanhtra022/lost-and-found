@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -662,17 +663,41 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
+          final error = snapshot.error;
+          final body = error is DioException ? error.response?.data : null;
+          final errorData = body is Map ? body['error'] : null;
+          final errorCode = errorData is Map ? errorData['code'] : null;
+          final accountDisabled = errorCode == 'ACCOUNT_DISABLED';
+
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Lỗi tải danh sách: ${snapshot.error}'),
-                const SizedBox(height: 8),
-                ElevatedButton(
-                  onPressed: () => setState(() {}),
-                  child: const Text('Thử lại'),
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    accountDisabled
+                        ? 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'
+                        : 'Không tải được danh sách đơn nhận đồ. Vui lòng thử lại.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  if (accountDisabled)
+                    ElevatedButton(
+                      onPressed: () async {
+                        await ref.read(authNotifierProvider.notifier).logout();
+                        if (!context.mounted) return;
+                        context.go('/auth');
+                      },
+                      child: const Text('Về màn hình đăng nhập'),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: () => setState(() {}),
+                      child: const Text('Thử lại'),
+                    ),
+                ],
+              ),
             ),
           );
         }

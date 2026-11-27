@@ -104,8 +104,7 @@ class AdminReportService:
             if (
                 remaining_open == 0
                 and post.report_count < 3
-                and post.status == PostStatus.PENDING
-                and post.reject_reason == AUTO_HIDE_REASON
+                
             ):
                 post.status = PostStatus.APPROVED
                 post.reject_reason = None
@@ -287,3 +286,52 @@ class AdminReportService:
         db.delete(comment)
         db.commit()
         return {"message": "Đã xóa bình luận vi phạm thành công"}
+
+    @staticmethod
+    def delete_handled_comment_report(
+        db: Session,
+        report_id: int,
+    ) -> dict[str, str]:
+        report = db.scalar(
+            select(CommentReport)
+            .where(CommentReport.id == report_id)
+            .with_for_update()
+        )
+        if report is None:
+            raise NotFoundException(
+                code="COMMENT_REPORT_NOT_FOUND",
+                message="Không tìm thấy báo cáo bình luận",
+            )
+
+        if report.status != ReportStatus.REVIEWED:
+            raise ConflictException(
+                code="COMMENT_REPORT_NOT_REVIEWED",
+                message="Chỉ có thể xóa báo cáo bình luận đã được xử lý",
+            )
+
+        db.delete(report)
+        db.commit()
+        return {"message": "Đã xóa mục báo cáo bình luận"}
+
+    @staticmethod
+    def restore_post(db: Session, post_id: int) -> dict[str, str]:
+        post = db.scalar(
+            select(Post).where(Post.id == post_id).with_for_update()
+        )
+        if post is None:
+            raise NotFoundException(
+                code="POST_NOT_FOUND",
+                message="Không tìm thấy bài viết",
+            )
+
+        if post.status != PostStatus.REJECTED:
+            raise ConflictException(
+                code="POST_NOT_HIDDEN",
+                message="Bài viết không ở trạng thái đã bị ẩn",
+            )
+
+        post.status = PostStatus.APPROVED
+        post.reject_reason = None
+        db.commit()
+
+        return {"message": "Đã hiện lại bài viết"}

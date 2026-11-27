@@ -584,7 +584,13 @@ class PostService:
         return {"message": "Đã gửi báo cáo bình luận vi phạm. Cảm ơn đóng góp của bạn!"}
 
     @staticmethod
-    def get_comments(db: Session, post_id: int, page: int = 1, limit: int = 50) -> list[CommentResponse]:
+    def get_comments(
+        db: Session,
+        post_id: int,
+        page: int = 1,
+        limit: int = 50,
+        current_user: User | None = None,
+    ) -> list[CommentResponse]:
         query = (
             select(PostComment)
             .options(joinedload(PostComment.user))
@@ -594,7 +600,23 @@ class PostService:
             .limit(limit)
         )
         comments = db.scalars(query).all()
-        return [CommentResponse.model_validate(c) for c in comments]
+        reported_ids: set[int] = set()
+        if current_user is not None and comments:
+            reported_ids = set(
+                db.scalars(
+                    select(CommentReport.comment_id).where(
+                        CommentReport.user_id == current_user.id,
+                        CommentReport.comment_id.in_([comment.id for comment in comments]),
+                    )
+                ).all()
+            )
+
+        return [
+            CommentResponse.model_validate(comment).model_copy(
+                update={"has_reported": comment.id in reported_ids}
+            )
+            for comment in comments
+        ]
 
     @staticmethod
     def create_comment(db: Session, post_id: int, req: CreateCommentRequest, current_user: User) -> CommentResponse:
