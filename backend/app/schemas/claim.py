@@ -34,7 +34,7 @@ class RejectClaimRequest(BaseModel):
     admin_note: str = Field(min_length=1, max_length=500)
 
 
-class ClaimResponse(BaseModel):
+class ClaimResponseBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -42,7 +42,6 @@ class ClaimResponse(BaseModel):
     claimant_id: int
     description: str
     evidence_images: list[dict[str, Any]] | None = None
-    handover_code: str | None = None
     handover_proof_image: str | None = None
     status: ClaimStatus
     admin_note: str | None = None
@@ -53,3 +52,15 @@ class ClaimResponse(BaseModel):
 
     claimant: UserResponse | None = None
     post: PostListItemResponse | None = None
+
+
+class ClaimResponse(ClaimResponseBase):
+    handover_code: str | None = None
+
+
+class AdminClaimResponse(ClaimResponseBase):
+    pass
+
+class AdminClaimCountsResponse(BaseModel):
+    pending: int
+    accepted: int

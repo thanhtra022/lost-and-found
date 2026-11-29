@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, select
 
 from app.core.errors import ForbiddenException, NotFoundException
 from app.deps import get_current_user, get_db, require_admin
@@ -16,6 +17,8 @@ from app.schemas.claim import (
     CreateClaimRequest,
     RejectClaimRequest,
     ResolveClaimRequest,
+    AdminClaimResponse,
+    AdminClaimCountsResponse,
 )
 from app.services.claim_service import ClaimService
 
@@ -35,7 +38,12 @@ def create_claim(
         description=req.description,
         evidence_images=req.evidence_images,
     )
-    return ClaimResponse.model_validate(claim)
+    response = ClaimResponse.model_validate(claim)
+
+    if claim.claimant_id != current_user.id:
+        response = response.model_copy(update={"handover_code": None})
+
+    return response
 
 
 @router.get("/claims/my-claims", response_model=list[ClaimResponse])
@@ -87,20 +95,48 @@ def get_claim_detail(
     ):
         raise ForbiddenException(code="FORBIDDEN_CLAIM_ACCESS", message="Bạn không có quyền xem đơn này")
 
-    return ClaimResponse.model_validate(claim)
+    response = ClaimResponse.model_validate(claim)
+
+    if claim.claimant_id != current_user.id:
+        response = response.model_copy(update={"handover_code": None})
+
+    return response
 
 
 # ------------------ ADMIN CLAIMS ------------------
 
 
-@router.get("/admin/claims", response_model=list[ClaimResponse])
+@router.get(
+    "/admin/claims/counts",
+    response_model=AdminClaimCountsResponse,
+)
+def get_admin_claim_counts(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AdminClaimCountsResponse:
+    pending = db.scalar(
+        select(func.count(ClaimRequest.id)).where(
+            ClaimRequest.status == ClaimStatus.PENDING
+        )
+    ) or 0
+
+    accepted = db.scalar(
+        select(func.count(ClaimRequest.id)).where(
+            ClaimRequest.status == ClaimStatus.ACCEPTED
+        )
+    ) or 0
+
+    return AdminClaimCountsResponse(pending=pending, accepted=accepted)
+
+
+@router.get("/admin/claims", response_model=list[AdminClaimResponse])
 def get_admin_claims(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
     status: ClaimStatus | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=50),
-) -> list[ClaimResponse]:
+) -> list[AdminClaimResponse]:
     stmt = select(ClaimRequest).options(
         joinedload(ClaimRequest.claimant),
         joinedload(ClaimRequest.post).joinedload(Post.images),
@@ -113,32 +149,35 @@ def get_admin_claims(
 
     stmt = stmt.order_by(ClaimRequest.created_at.desc()).offset((page - 1) * limit).limit(limit)
     claims = db.scalars(stmt).unique().all()
-    return [ClaimResponse.model_validate(c) for c in claims]
+    return [AdminClaimResponse.model_validate(c) for c in claims]
 
 
-@router.patch("/admin/claims/{claim_id}/accept", response_model=ClaimResponse)
+@router.patch(
+    "/admin/claims/{claim_id}/accept",
+    response_model=AdminClaimResponse,
+)
 def accept_claim(
     claim_id: int,
     req: AcceptClaimRequest,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
-) -> ClaimResponse:
+) -> AdminClaimResponse:
     accepted_claim = ClaimService.accept_claim(
         db=db,
         claim_id=claim_id,
         admin_id=_admin.id,
         admin_note=req.admin_note,
     )
-    return ClaimResponse.model_validate(accepted_claim)
+    return AdminClaimResponse.model_validate(accepted_claim)
 
 
-@router.patch("/admin/claims/{claim_id}/confirm-handover", response_model=ClaimResponse)
+@router.patch("/admin/claims/{claim_id}/confirm-handover", response_model=AdminClaimResponse)
 def confirm_claim_handover(
     claim_id: int,
     req: ConfirmHandoverRequest,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
-) -> ClaimResponse:
+) -> AdminClaimResponse:
     completed_claim = ClaimService.confirm_handover(
         db=db,
         claim_id=claim_id,
@@ -147,32 +186,32 @@ def confirm_claim_handover(
         handover_proof_image=req.handover_proof_image,
         admin_note=req.admin_note,
     )
-    return ClaimResponse.model_validate(completed_claim)
+    return AdminClaimResponse.model_validate(completed_claim)
 
 
-@router.patch("/admin/claims/{claim_id}/cancel-handover", response_model=ClaimResponse)
+@router.patch("/admin/claims/{claim_id}/cancel-handover", response_model=AdminClaimResponse)
 def cancel_claim_handover(
     claim_id: int,
     req: RejectClaimRequest,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
-) -> ClaimResponse:
+) -> AdminClaimResponse:
     cancelled_claim = ClaimService.cancel_handover(
         db=db,
         claim_id=claim_id,
         admin_id=_admin.id,
         reason=req.admin_note,
     )
-    return ClaimResponse.model_validate(cancelled_claim)
+    return AdminClaimResponse.model_validate(cancelled_claim)
 
 
-@router.patch("/admin/claims/{claim_id}/resolve", response_model=ClaimResponse)
+@router.patch("/admin/claims/{claim_id}/resolve", response_model=AdminClaimResponse)
 def resolve_claim_handover(
     claim_id: int,
     req: ResolveClaimRequest,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
-) -> ClaimResponse:
+) -> AdminClaimResponse:
     resolved_claim = ClaimService.resolve_handover(
         db=db,
         claim_id=claim_id,
@@ -180,20 +219,20 @@ def resolve_claim_handover(
         handover_proof_image=req.handover_proof_image,
         admin_note=req.admin_note,
     )
-    return ClaimResponse.model_validate(resolved_claim)
+    return AdminClaimResponse.model_validate(resolved_claim)
 
 
-@router.patch("/admin/claims/{claim_id}/reject", response_model=ClaimResponse)
+@router.patch("/admin/claims/{claim_id}/reject", response_model=AdminClaimResponse)
 def reject_claim(
     claim_id: int,
     req: RejectClaimRequest,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
-) -> ClaimResponse:
+) -> AdminClaimResponse:
     claim = ClaimService.reject_claim(
         db=db,
         claim_id=claim_id,
         admin_id=_admin.id,
         reason=req.admin_note,
     )
-    return ClaimResponse.model_validate(claim)
+    return AdminClaimResponse.model_validate(claim)

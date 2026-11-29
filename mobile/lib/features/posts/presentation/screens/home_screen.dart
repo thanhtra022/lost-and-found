@@ -39,7 +39,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    final selectedType = ref.read(postsNotifierProvider).selectedType;
+
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: selectedType == 'found' ? 1 : 0,
+    );
 
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
@@ -77,6 +83,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authNotifierProvider, (previous, next) {
+      if (previous?.isAuthenticated != next.isAuthenticated) {
+        ref.read(notificationsNotifierProvider.notifier).fetchUnreadCount();
+      }
+    });
+
     final state = ref.watch(postsNotifierProvider);
     final authState = ref.watch(authNotifierProvider);
     final notifState = ref.watch(notificationsNotifierProvider);

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../auth/presentation/auth_notifier.dart';
+import '../../../../core/errors/app_error.dart';
 import 'dart:async';
 
 class AdminPortalScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   int _reportTargetSegment = 0; // 0: Bài viết, 1: Bình luận
   int _openReportCount = 0;
   int _pendingPostCount = 0;
+  int _pendingClaimCount = 0;
   Timer? _userSearchDebounce;
   String _userSearchQuery = '';
 
@@ -34,6 +36,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     _tabController = TabController(length: 6, vsync: this);
     _loadOpenReportCount();
     _loadPendingPostCount();
+    _loadPendingClaimCount();
   }
 
   Future<void> _loadOpenReportCount() async {
@@ -72,6 +75,29 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     debugPrint('Không thể tải số tin chờ duyệt: $e');
   }
 }
+
+
+Future<void> _loadPendingClaimCount() async {
+  try {
+    final response = await ref
+        .read(dioClientProvider)
+        .dio
+        .get('/admin/claims/counts');
+
+    final count = response.data?['pending'];
+    if (count is! int) {
+      throw const FormatException(
+        'API /admin/claims/counts không trả về pending hợp lệ',
+      );
+    }
+
+    if (!mounted) return;
+    setState(() => _pendingClaimCount = count);
+  } catch (e) {
+    debugPrint('Không thể tải số yêu cầu trao trả chờ đối chiếu: $e');
+  }
+}
+
 
   @override
   void dispose() {
@@ -139,6 +165,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             onPressed: () {
               _loadOpenReportCount();
               _loadPendingPostCount();
+              _loadPendingClaimCount();
               setState(() {});
             },
           ),
@@ -183,8 +210,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   ? 'Tin vi phạm ($_openReportCount)'
                   : 'Tin vi phạm',
             ),
-            const Tab(
-                icon: Icon(Icons.handshake_outlined), text: 'Trao trả đồ'),
+            Tab(
+              icon: _pendingClaimCount > 0
+                  ? Badge(
+                      label: Text('$_pendingClaimCount',
+                          style: const TextStyle(fontSize: 10)),
+                      backgroundColor: AppColors.error,
+                      child: const Icon(Icons.handshake_outlined),
+                    )
+                  : const Icon(Icons.handshake_outlined),
+              text: _pendingClaimCount > 0
+                  ? 'Yêu cầu trao trả ($_pendingClaimCount)'
+                  : 'Yêu cầu trao trả',
+            ),
             const Tab(icon: Icon(Icons.people_outline), text: 'Tài khoản'),
             const Tab(
                 icon: Icon(Icons.category_outlined), text: 'Danh mục & Vị trí'),
@@ -737,7 +775,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                             (item['description'] as String?)?.trim() ?? '';
                         final status = (item['status'] as String?) ?? 'pending';
                         final createdAtStr = item['created_at'] as String?;
-                        final handoverCode = item['handover_code'] as String?;
+
                         final adminNote = item['admin_note'] as String?;
                         final evidenceImages =
                             (item['evidence_images'] as List<dynamic>?) ?? [];
@@ -1121,36 +1159,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                 ),
 
                                 // If Accepted -> Show secret handover code
-                                if (status == 'accepted' &&
-                                    handoverCode != null &&
-                                    handoverCode.isNotEmpty) ...[
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFECFDF5),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                          color: AppColors.success
-                                              .withValues(alpha: 0.3)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.key,
-                                            size: 16, color: AppColors.success),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Mã nhận đồ bí mật: $handoverCode',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
-                                              color: AppColors.success),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                
 
                                 // Admin note if exists
                                 if (adminNote != null &&
@@ -1274,7 +1283,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                                     claimId,
                                                     postTitle,
                                                     claimantName,
-                                                    handoverCode),
+                                                    ),
                                             icon: const Icon(
                                                 Icons.handshake_outlined,
                                                 size: 15,
@@ -1780,7 +1789,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   '/admin/claims/$claimId/accept',
                   data: {'admin_note': noteController.text.trim()},
                 );
-                final code = res.data['handover_code'];
+                
                 if (mounted) {
                   showDialog(
                     context: context,
@@ -1805,15 +1814,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                   Border.all(color: const Color(0xFF93C5FD)),
                             ),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Icon(Icons.key, color: Color(0xFF2563EB)),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Mã nhận đồ: $code',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: Color(0xFF1E40AF)),
+                                const Expanded(
+                                  child: Text(
+                                    'Mã nhận đồ đã được gửi cho người yêu cầu.',
+                                    softWrap: true,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1851,9 +1860,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     );
   }
 
-  void _showConfirmHandoverDialog(int claimId, String postTitle,
-      String claimantName, String? expectedCode) {
-    final codeController = TextEditingController(text: expectedCode ?? '');
+  void _showConfirmHandoverDialog(
+    int claimId,
+    String postTitle,
+    String claimantName,
+  ) {
+    final codeController = TextEditingController();
     final noteController = TextEditingController(
         text: 'Đã nhận đồ trực tiếp tại quầy, đối chiếu thẻ SV hợp lệ');
     showDialog(
@@ -1921,7 +1933,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 );
                 return;
               }
-              Navigator.pop(ctx);
+              
               try {
                 await ref.read(dioClientProvider).dio.patch(
                   '/admin/claims/$claimId/confirm-handover',
@@ -1931,6 +1943,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   },
                 );
                 if (mounted) {
+                  Navigator.pop(ctx);
                   showDialog(
                     context: context,
                     builder: (c) => AlertDialog(
@@ -1958,12 +1971,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   );
                   setState(() {});
                 }
+              } on DioException catch (e) {
+                if (mounted) {
+                  final message = AppError.fromDioException(e).message;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(message),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content: Text('Lỗi xác nhận trao trả: $e'),
-                        backgroundColor: AppColors.error),
+                    const SnackBar(
+                      content: Text('Có lỗi khi xác nhận trao trả. Vui lòng thử lại.'),
+                      backgroundColor: AppColors.error,
+                    ),
                   );
                 }
               }
