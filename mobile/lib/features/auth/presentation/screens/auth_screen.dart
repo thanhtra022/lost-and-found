@@ -182,13 +182,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 8),
-              const Text(
-                'ĐỒ THẤT LẠC CAO THẮNG',
+            //const SizedBox(height: 8),
+            Center(
+              child: Image.asset(
+                'assets/images/logo_lost_found.png',
+                width: 120,
+                height: 120,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'ĐỒ THẤT LẠC CAO THẮNG',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
@@ -206,7 +215,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 12),
 
               // Segmented Capsule Switch Đăng nhập / Đăng ký
               Container(
@@ -240,7 +249,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
 
               // TabView Content
               SizedBox(

@@ -24,6 +24,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   String? _reportStatusFilter = 'open';
   int _reportTargetSegment = 0; // 0: Bài viết, 1: Bình luận
   int _openReportCount = 0;
+  int _pendingPostCount = 0;
   Timer? _userSearchDebounce;
   String _userSearchQuery = '';
 
@@ -32,6 +33,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
     _loadOpenReportCount();
+    _loadPendingPostCount();
   }
 
   Future<void> _loadOpenReportCount() async {
@@ -49,6 +51,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       setState(() => _openReportCount = postOpen + commentOpen);
     } catch (_) {}
   }
+
+  Future<void> _loadPendingPostCount() async {
+  try {
+    final response = await ref.read(dioClientProvider).dio.get(
+      '/admin/posts/pending',
+      queryParameters: {'page': 1, 'limit': 1},
+    );
+
+    final count = response.data?['total'];
+    if (count is! int) {
+      throw const FormatException(
+        'API /admin/posts/pending không trả về total hợp lệ',
+      );
+    }
+
+    if (!mounted) return;
+    setState(() => _pendingPostCount = count);
+  } catch (e) {
+    debugPrint('Không thể tải số tin chờ duyệt: $e');
+  }
+}
 
   @override
   void dispose() {
@@ -115,6 +138,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             tooltip: 'Làm mới dữ liệu',
             onPressed: () {
               _loadOpenReportCount();
+              _loadPendingPostCount();
               setState(() {});
             },
           ),
@@ -131,8 +155,21 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           labelStyle:
               const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           tabs: [
-            const Tab(
-                icon: Icon(Icons.rate_review_outlined), text: 'Duyệt tin'),
+            Tab(
+              icon: _pendingPostCount > 0
+                  ? Badge(
+                      label: Text(
+                        '$_pendingPostCount',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      backgroundColor: AppColors.error,
+                      child: const Icon(Icons.rate_review_outlined),
+                    )
+                  : const Icon(Icons.rate_review_outlined),
+              text: _pendingPostCount > 0
+                  ? 'Duyệt tin ($_pendingPostCount)'
+                  : 'Duyệt tin',
+            ),
             Tab(
               icon: _openReportCount > 0
                   ? Badge(
@@ -1459,6 +1496,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               : null,
         },
       );
+
+      await _loadPendingPostCount();
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1513,6 +1553,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   Future<void> _deletePostAdmin(int postId) async {
     try {
       await ref.read(dioClientProvider).dio.delete('/admin/posts/$postId');
+      await _loadPendingPostCount();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
