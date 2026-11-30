@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/notification_model.dart';
+import '../../../../core/network/api_endpoints.dart';
 
 class NotificationsState {
   final bool isLoading;
@@ -130,6 +131,35 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
       );
     } catch (_) {}
   }
+
+  Future<void> deleteNotification(int notificationId) async {
+    final dio = _ref.read(dioClientProvider).dio;
+    await dio.delete(ApiEndpoints.deleteNotification(notificationId));
+
+    final updatedList =
+        state.notifications.where((n) => n.id != notificationId).toList();
+
+    final unread = updatedList.where((n) => !n.isRead).length;
+
+    state = state.copyWith(
+      notifications: updatedList,
+      unreadCount: unread,
+    );
+  }
+
+
+  Future<void> deleteReadNotifications() async {
+    final dio = _ref.read(dioClientProvider).dio;
+    await dio.delete(ApiEndpoints.deleteReadNotifications);
+
+    final updatedList =
+        state.notifications.where((n) => !n.isRead).toList();
+
+    state = state.copyWith(
+      notifications: updatedList,
+    );
+  }
+
 }
 
 final notificationsNotifierProvider =

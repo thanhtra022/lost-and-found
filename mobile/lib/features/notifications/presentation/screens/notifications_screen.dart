@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:dio/dio.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/auth_notifier.dart';
 import '../notifications_notifier.dart';
@@ -79,6 +80,107 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
+
+    Future<void> _confirmDeleteNotification(int notificationId) async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Xóa thông báo'),
+          content: const Text('Bạn có chắc muốn xóa thông báo này?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Xóa'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true) return;
+
+      try {
+        await ref
+            .read(notificationsNotifierProvider.notifier)
+            .deleteNotification(notificationId);
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã xóa thông báo'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } on DioException catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Không thể xóa thông báo: ${e.message}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+
+    Future<void> _confirmDeleteReadNotifications() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Xóa thông báo đã đọc'),
+          content: const Text('Bạn có chắc muốn xóa tất cả thông báo đã đọc?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Xóa'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true) return;
+
+      try {
+        await ref
+            .read(notificationsNotifierProvider.notifier)
+            .deleteReadNotifications();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã xóa thông báo đã đọc'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } on DioException catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Không thể xóa thông báo: ${e.message}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
@@ -140,6 +242,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         foregroundColor: AppColors.primary,
         elevation: 0.5,
         actions: [
+          if (notifState.notifications.any((n) => n.isRead))
+            IconButton(
+              tooltip: 'Xóa thông báo đã đọc',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: _confirmDeleteReadNotifications,
+            ),
+
           if (hasUnread)
             TextButton.icon(
               onPressed: () {
@@ -306,6 +415,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                             color: AppColors.textPrimary,
                                           ),
                                         ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Xóa thông báo',
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 20,
+                                          color: AppColors.error,
+                                        ),
+                                        onPressed: () => _confirmDeleteNotification(notif.id),
                                       ),
                                       if (!notif.isRead)
                                         Container(

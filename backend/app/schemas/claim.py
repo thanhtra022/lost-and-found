@@ -61,6 +61,12 @@ class ClaimResponse(ClaimResponseBase):
 class AdminClaimResponse(ClaimResponseBase):
     pass
 
+class AdminClaimPageResponse(BaseModel):
+    items: list[AdminClaimResponse]
+    total: int
+    page: int
+    limit: int
+
 class AdminClaimCountsResponse(BaseModel):
     pending: int
     accepted: int

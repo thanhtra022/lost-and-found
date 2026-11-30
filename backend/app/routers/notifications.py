@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundException
@@ -81,3 +81,50 @@ def mark_as_read(
     db.commit()
     db.refresh(notif)
     return NotificationResponse.model_validate(notif)
+
+
+@router.delete("/read-all")
+def delete_read_notifications(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str | int]:
+    result = db.execute(
+        delete(Notification).where(
+            Notification.user_id == current_user.id,
+            Notification.is_read.is_(True),
+        )
+    )
+    db.commit()
+
+    deleted_count = getattr(result, "rowcount", 0) or 0
+    return {
+        "message": "Đã xóa thông báo đã đọc",
+        "deleted_count": deleted_count,
+    }
+
+
+@router.delete("/{notification_id}")
+def delete_notification(
+    notification_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    notif = db.scalar(
+        select(Notification).where(
+            Notification.id == notification_id,
+            Notification.user_id == current_user.id,
+        )
+    )
+
+    if not notif:
+        raise NotFoundException(
+            code="NOTIFICATION_NOT_FOUND",
+            message="Không tìm thấy thông báo",
+        )
+
+    db.delete(notif)
+    db.commit()
+
+    return {"message": "Đã xóa thông báo"}
+
+

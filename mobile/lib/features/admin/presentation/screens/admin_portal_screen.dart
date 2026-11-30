@@ -26,9 +26,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   int _reportTargetSegment = 0; // 0: Bài viết, 1: Bình luận
   int _openReportCount = 0;
   int _pendingPostCount = 0;
+  int _openPostReportCount = 0;
+  int _openCommentReportCount = 0;
   int _pendingClaimCount = 0;
   Timer? _userSearchDebounce;
   String _userSearchQuery = '';
+  String _claimSearchQuery = '';
+  final TextEditingController _claimSearchController =
+    TextEditingController();
+  Timer? _claimSearchDebounce;
+  int _claimPage = 1;
 
   @override
   void initState() {
@@ -51,7 +58,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       if (!mounted) return;
       final postOpen = (res[0].data?['open_count'] as int?) ?? 0;
       final commentOpen = (res[1].data?['open_count'] as int?) ?? 0;
-      setState(() => _openReportCount = postOpen + commentOpen);
+
+      setState(() {
+        _openPostReportCount = postOpen;
+        _openCommentReportCount = commentOpen;
+        _openReportCount = postOpen + commentOpen;
+      });
     } catch (_) {}
   }
 
@@ -103,6 +115,8 @@ Future<void> _loadPendingClaimCount() async {
   void dispose() {
     _tabController.dispose();
     _userSearchDebounce?.cancel();
+    _claimSearchDebounce?.cancel();
+    _claimSearchController.dispose();
     super.dispose();
   }
 
@@ -792,45 +806,50 @@ Future<void> _loadPendingClaimCount() async {
       selectedColor: color,
       checkmarkColor: Colors.white,
       onSelected: (selected) {
-        if (selected) setState(() => _claimFilterIndex = index);
+        if (selected) {
+          setState(() {
+            _claimFilterIndex = index;
+            _claimPage = 1;
+          });
+        }
       },
     );
   }
 
   Widget _buildClaimsTab() {
+    String? selectedStatus;
+    if (_claimFilterIndex == 1) {
+      selectedStatus = 'pending';
+    } else if (_claimFilterIndex == 2) {
+      selectedStatus = 'accepted';
+    } else if (_claimFilterIndex == 3) {
+      selectedStatus = 'completed';
+    } else if (_claimFilterIndex == 4) {
+      selectedStatus = 'rejected';
+    }
     return FutureBuilder(
-      future: ref.read(dioClientProvider).dio.get('/admin/claims'),
+      future: ref.read(dioClientProvider).dio.get(
+      '/admin/claims',
+      queryParameters: {
+        if (_claimSearchQuery.isNotEmpty) 'q': _claimSearchQuery,
+        if (selectedStatus != null) 'status': selectedStatus,
+        'page': _claimPage,
+        'limit': 20,
+      },
+    ),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
           return _buildTabError('Lỗi tải danh sách yêu cầu nhận đồ',
               snapshot.error, () => setState(() {}));
         }
-        final rawList = (snapshot.data?.data as List<dynamic>?) ?? [];
-        if (rawList.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.inbox_outlined,
-                      size: 56, color: Color(0xFF94A3B8)),
-                  SizedBox(height: 12),
-                  Text(
-                    'Chưa có yêu cầu nhận đồ nào cần đối chiếu',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
+        final pageData = snapshot.data?.data as Map<String, dynamic>?;
+        final rawList = (pageData?['items'] as List<dynamic>?) ?? [];
+        final total = (pageData?['total'] as int?) ?? 0;
+        
 
         final filteredList = rawList.where((c) {
           final s = c['status'] as String? ?? 'pending';
@@ -842,16 +861,9 @@ Future<void> _loadPendingClaimCount() async {
           return true;
         }).toList();
 
-        final pendingCount =
-            rawList.where((c) => c['status'] == 'pending').length;
-        final acceptedCount =
-            rawList.where((c) => c['status'] == 'accepted').length;
-        final completedCount = rawList
-            .where(
-                (c) => c['status'] == 'completed' || c['status'] == 'resolved')
-            .length;
-        final rejectedCount =
-            rawList.where((c) => c['status'] == 'rejected').length;
+        
+        final hasFilter =
+            _claimSearchQuery.isNotEmpty || selectedStatus != null;
 
         return Column(
           children: [
@@ -862,32 +874,53 @@ Future<void> _loadPendingClaimCount() async {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildClaimFilterChip(0, 'Tất cả (${rawList.length})'),
-                    const SizedBox(width: 8),
-                    _buildClaimFilterChip(1, 'Chờ đối chiếu ($pendingCount)',
+                    _buildClaimFilterChip(0, 'Tất cả'),
+                    _buildClaimFilterChip(1, 'Chờ đối chiếu',
                         activeColor: const Color(0xFFD97706)),
-                    const SizedBox(width: 8),
-                    _buildClaimFilterChip(2, 'Chờ trao trả ($acceptedCount)',
+                    _buildClaimFilterChip(2, 'Chờ trao trả',
                         activeColor: const Color(0xFF2563EB)),
-                    const SizedBox(width: 8),
-                    _buildClaimFilterChip(3, 'Đã trao trả ($completedCount)',
+                    _buildClaimFilterChip(3, 'Đã trao trả',
                         activeColor: AppColors.success),
-                    const SizedBox(width: 8),
-                    _buildClaimFilterChip(4, 'Đã từ chối ($rejectedCount)',
+                    _buildClaimFilterChip(4, 'Đã từ chối',
                         activeColor: AppColors.error),
                   ],
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: TextField(
+                controller: _claimSearchController,
+                decoration: const InputDecoration(
+                  hintText: 'Tìm theo mã yêu cầu, tên tin hoặc người yêu cầu',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  _claimSearchDebounce?.cancel();
+                  _claimSearchDebounce = Timer(
+                    const Duration(milliseconds: 300),
+                    () {
+                      if (!mounted) return;
+                      setState(() {
+                        _claimSearchQuery = value.trim();
+                        _claimPage = 1;
+                      });
+                    },
+                  );
+                },
+              ),
+            ),
             const Divider(height: 1),
             Expanded(
               child: filteredList.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Không có yêu cầu nào trong mục này',
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    )
+                ? Center(
+                    child: Text(
+                      hasFilter
+                          ? 'Không tìm thấy yêu cầu phù hợp'
+                          : 'Chưa có yêu cầu nhận đồ nào',
+                    ),
+                  )
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),
                       itemCount: filteredList.length,
@@ -1443,6 +1476,30 @@ Future<void> _loadPendingClaimCount() async {
                       },
                     ),
             ),
+            if (total > 20)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text('Trang $_claimPage / ${(total / 20).ceil()}'),
+                    IconButton(
+                      tooltip: 'Trang trước',
+                      onPressed: _claimPage > 1
+                          ? () => setState(() => _claimPage--)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    IconButton(
+                      tooltip: 'Trang sau',
+                      onPressed: _claimPage * 20 < total
+                          ? () => setState(() => _claimPage++)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ),
           ],
         );
       },
@@ -3267,16 +3324,24 @@ Future<void> _loadPendingClaimCount() async {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SegmentedButton<int>(
-                segments: const [
+                segments: [
                   ButtonSegment<int>(
                     value: 0,
-                    icon: Icon(Icons.article_outlined, size: 16),
-                    label: Text('Bài viết'),
+                    icon: const Icon(Icons.article_outlined, size: 16),
+                    label: Text(
+                      _openPostReportCount > 0
+                          ? 'Bài viết ($_openPostReportCount)'
+                          : 'Bài viết',
+                    ),
                   ),
                   ButtonSegment<int>(
                     value: 1,
-                    icon: Icon(Icons.comment_outlined, size: 16),
-                    label: Text('Bình luận'),
+                    icon: const Icon(Icons.comment_outlined, size: 16),
+                    label: Text(
+                      _openCommentReportCount > 0
+                          ? 'Bình luận ($_openCommentReportCount)'
+                          : 'Bình luận',
+                    ),
                   ),
                 ],
                 selected: {_reportTargetSegment},

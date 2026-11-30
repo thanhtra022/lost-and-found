@@ -1,9 +1,11 @@
+from sqlalchemy import func, or_, select
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, select
+
 
 from app.core.errors import ForbiddenException, NotFoundException
 from app.deps import get_current_user, get_db, require_admin
@@ -19,6 +21,7 @@ from app.schemas.claim import (
     ResolveClaimRequest,
     AdminClaimResponse,
     AdminClaimCountsResponse,
+    AdminClaimPageResponse,
 )
 from app.services.claim_service import ClaimService
 
@@ -129,27 +132,67 @@ def get_admin_claim_counts(
     return AdminClaimCountsResponse(pending=pending, accepted=accepted)
 
 
-@router.get("/admin/claims", response_model=list[AdminClaimResponse])
+@router.get("/admin/claims", response_model=AdminClaimPageResponse)
 def get_admin_claims(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
     status: ClaimStatus | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=50),
-) -> list[AdminClaimResponse]:
-    stmt = select(ClaimRequest).options(
-        joinedload(ClaimRequest.claimant),
-        joinedload(ClaimRequest.post).joinedload(Post.images),
-        joinedload(ClaimRequest.post).joinedload(Post.category),
-        joinedload(ClaimRequest.post).joinedload(Post.location),
-        joinedload(ClaimRequest.post).joinedload(Post.author),
-    )
-    if status:
-        stmt = stmt.where(ClaimRequest.status == status)
+    q: str | None = Query(None, max_length=100),
+) -> AdminClaimPageResponse:
+    filters = []
 
-    stmt = stmt.order_by(ClaimRequest.created_at.desc()).offset((page - 1) * limit).limit(limit)
+    if status:
+        filters.append(ClaimRequest.status == status)
+
+    if q and q.strip():
+        term = q.strip()
+        pattern = f"%{term}%"
+
+        search_conditions = [
+            ClaimRequest.post.has(Post.title.ilike(pattern)),
+            ClaimRequest.claimant.has(
+                or_(
+                    User.full_name.ilike(pattern),
+                    User.email.ilike(pattern),
+                    User.user_code.ilike(pattern),
+                    User.phone.ilike(pattern),
+                )
+            ),
+        ]
+
+        if term.isdecimal():
+            search_conditions.append(ClaimRequest.id == int(term))
+
+        filters.append(or_(*search_conditions))
+
+    total = db.scalar(
+        select(func.count(ClaimRequest.id)).where(*filters)
+    ) or 0
+
+    stmt = (
+        select(ClaimRequest)
+        .options(
+            joinedload(ClaimRequest.claimant),
+            joinedload(ClaimRequest.post).joinedload(Post.images),
+            joinedload(ClaimRequest.post).joinedload(Post.category),
+            joinedload(ClaimRequest.post).joinedload(Post.location),
+            joinedload(ClaimRequest.post).joinedload(Post.author),
+        )
+        .where(*filters)
+        .order_by(ClaimRequest.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+    )
+
     claims = db.scalars(stmt).unique().all()
-    return [AdminClaimResponse.model_validate(c) for c in claims]
+    return AdminClaimPageResponse(
+        items=[AdminClaimResponse.model_validate(c) for c in claims],
+        total=total,
+        page=page,
+        limit=limit
+    )
 
 
 @router.patch(

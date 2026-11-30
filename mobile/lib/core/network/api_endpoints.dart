@@ -50,6 +50,8 @@ class ApiEndpoints {
   static const String unreadCount = '/notifications/unread-count';
   static const String readAllNotifications = '/notifications/read-all';
   static String readNotification(int id) => '/notifications/$id/read';
+  static String deleteNotification(int id) => '/notifications/$id';
+  static const String deleteReadNotifications = '/notifications/read-all';
 
   // 6.7 Master Data
   static const String categories = '/categories';
