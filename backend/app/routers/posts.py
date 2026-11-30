@@ -157,6 +157,15 @@ def close_post(
     return PostService.close_post(db=db, post_id=id, current_user=current_user)
 
 
+@router.patch("/{id}/reopen", response_model=PostDetailResponse)
+def reopen_post(
+    id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PostDetailResponse:
+    return PostService.reopen_post(db=db, post_id=id, current_user=current_user)
+
+
 @router.post("/{id}/report")
 def report_post(
     id: int,

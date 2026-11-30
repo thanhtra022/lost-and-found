@@ -108,3 +108,18 @@ class CloudinaryService:
                     code="DELETE_FAILED",
                     message="Không thể xóa ảnh. Vui lòng thử lại sau",
                 ) from e
+
+    @classmethod
+    def destroy_best_effort(cls, public_id: str) -> bool:
+        """Xóa ảnh trên Cloudinary theo chế độ best-effort khi dọn dẹp bài viết."""
+        if not public_id:
+            return False
+        if not (settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET):
+            logger.info("Dev mock image destroy: %s", public_id)
+            return True
+        try:
+            result = cloudinary.uploader.destroy(public_id)
+            return result.get("result") in {"ok", "not found"}
+        except Exception as e:
+            logger.warning("Best-effort Cloudinary destroy failed for %s: %s", public_id, str(e))
+            return False

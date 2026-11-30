@@ -296,45 +296,43 @@ Future<void> _loadPendingClaimCount() async {
   }
 
   Widget _buildPendingPostsTab() {
-    return FutureBuilder(
-      future: ref.read(dioClientProvider).dio.get('/admin/posts/pending'),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error,
-              () => setState(() {}));
-        }
-        final data = snapshot.data?.data;
-        final items = (data?['items'] as List<dynamic>?) ?? [];
-        if (items.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.check_circle_outline,
-                    size: 64, color: AppColors.success.withValues(alpha: 0.7)),
-                const SizedBox(height: 12),
-                const Text(
-                  'Tất cả bài viết đã được kiểm duyệt!',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Hiện không có bài viết nào đang chờ duyệt',
-                  style:
-                      TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          );
-        }
+    return Column(
+      children: [
+        _buildLifecycleBanner(),
+        Expanded(
+          child: FutureBuilder(
+            future: ref.read(dioClientProvider).dio.get('/admin/posts/pending'),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error, () => setState(() {}));
+              }
+              final data = snapshot.data?.data;
+              final items = (data?['items'] as List<dynamic>?) ?? [];
+              if (items.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.check_circle_outline, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Tất cả bài viết đã được kiểm duyệt!',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Hiện không có bài viết nào đang chờ duyệt',
+                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                );
+              }
 
-        return ListView.builder(
+              return ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -648,8 +646,134 @@ Future<void> _loadPendingClaimCount() async {
             );
           },
         );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLifecycleBanner() {
+    return FutureBuilder(
+      future: ref.read(dioClientProvider).dio.get('/admin/posts/lifecycle'),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        final stats = snapshot.data?.data as Map<String, dynamic>?;
+        final archivable = (stats?['archivable_count'] as int?) ?? 0;
+        final archivedTotal = (stats?['archived_total'] as int?) ?? 0;
+        final purgeable = (stats?['purgeable_count'] as int?) ?? 0;
+        if (archivable == 0 && purgeable == 0 && archivedTotal == 0) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.cleaning_services_outlined, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Dọn dẹp tin quá hạn',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Đang lưu trữ: $archivedTotal',
+                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.archive_outlined, size: 15),
+                    label: Text('Lưu trữ tin cũ ($archivable)', style: const TextStyle(fontSize: 12)),
+                    onPressed: archivable == 0
+                        ? null
+                        : () => _runLifecycleAction(
+                              endpoint: '/admin/posts/archive-stale',
+                              confirmTitle: 'Lưu trữ tin quá hạn',
+                              confirmMessage:
+                                  'Chuyển $archivable tin quá hạn (Mất > 30 ngày, Nhặt > 90 ngày) sang Lưu trữ? Tin sẽ ẩn khỏi bảng tin nhưng chủ bài vẫn thấy và có thể mở lại.',
+                            ),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 15, color: AppColors.error),
+                    label: Text(
+                      'Xóa vĩnh viễn + Cloudinary ($purgeable)',
+                      style: const TextStyle(fontSize: 12, color: AppColors.error),
+                    ),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                    onPressed: purgeable == 0
+                        ? null
+                        : () => _runLifecycleAction(
+                              endpoint: '/admin/posts/purge-expired',
+                              confirmTitle: 'Xóa vĩnh viễn tin quá 180 ngày',
+                              confirmMessage:
+                                  'Xóa vĩnh viễn $purgeable bài viết cũ (đã lưu trữ/đóng/từ chối > 180 ngày) và dọn toàn bộ ảnh trên Cloudinary? Thao tác này không thể hoàn tác.',
+                              isDestructive: true,
+                            ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
       },
     );
+  }
+
+  Future<void> _runLifecycleAction({
+    required String endpoint,
+    required String confirmTitle,
+    required String confirmMessage,
+    bool isDestructive = false,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(confirmTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text(confirmMessage, style: const TextStyle(fontSize: 13)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: isDestructive ? AppColors.error : AppColors.primary),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xác nhận', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final res = await ref.read(dioClientProvider).dio.post(endpoint);
+      if (!mounted) return;
+      final msg = (res.data?['message'] as String?) ?? 'Đã hoàn tất dọn dẹp';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+      );
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi xử lý dọn dẹp';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
   }
 
   Widget _buildClaimFilterChip(int index, String label, {Color? activeColor}) {

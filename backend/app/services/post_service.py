@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -464,6 +466,45 @@ class PostService:
         return PostDetailResponse.model_validate(updated_post).model_copy(
             update={
                 "is_owner": True,
+                "secret_details": updated_post.secret_details,
+            }
+        )
+
+    @staticmethod
+    def reopen_post(db: Session, post_id: int, current_user: User) -> PostDetailResponse:
+        post = db.scalar(select(Post).where(Post.id == post_id))
+        if not post:
+            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết")
+
+        if post.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException(code="FORBIDDEN", message="Bạn không có quyền mở lại bài viết này")
+
+        if post.status not in (PostStatus.ARCHIVED, PostStatus.CLOSED):
+            raise ConflictException(
+                code="INVALID_STATE_TRANSITION",
+                message="Chỉ có thể mở lại bài viết đang ở trạng thái đã lưu trữ hoặc đã đóng",
+            )
+
+        now = datetime.now(UTC)
+        post.status = PostStatus.APPROVED
+        post.archived_at = None
+        post.bumped_at = now
+        db.commit()
+
+        query = (
+            select(Post)
+            .options(
+                joinedload(Post.category),
+                joinedload(Post.location),
+                joinedload(Post.author),
+                joinedload(Post.images),
+            )
+            .where(Post.id == post.id)
+        )
+        updated_post = db.scalars(query).unique().one()
+        return PostDetailResponse.model_validate(updated_post).model_copy(
+            update={
+                "is_owner": post.user_id == current_user.id,
                 "secret_details": updated_post.secret_details,
             }
         )

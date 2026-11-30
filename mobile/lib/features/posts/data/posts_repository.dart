@@ -240,6 +240,17 @@ final response = await dioClient.dio.get(
     }
   }
 
+  Future<Result<PostModel>> reopenPost(int id) async {
+    try {
+      final res = await dioClient.dio.patch('/posts/$id/reopen');
+      return Result.success(PostModel.fromJson(res.data as Map<String, dynamic>));
+    } on DioException catch (e) {
+      return Result.failure(AppError.fromDioException(e));
+    } catch (e) {
+      return Result.failure(AppError.client(e.toString()));
+    }
+  }
+
   Future<Result<String>> reportPost(int id, String reason, String? detail) async {
     try {
       final res = await dioClient.dio.post(

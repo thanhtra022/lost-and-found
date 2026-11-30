@@ -61,6 +61,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         return 'Đã trao trả';
       case 'closed':
         return 'Đã đóng';
+      case 'archived':
+        return 'Đã lưu trữ';
       default:
         return status;
     }
@@ -80,6 +82,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         return Colors.blue;
       case 'closed':
         return Colors.grey;
+      case 'archived':
+        return Colors.blueGrey;
       default:
         return Colors.blueGrey;
     }
@@ -846,6 +850,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  Future<void> _handleReopenPost(int postId) async {
+    final res = await ref.read(postsRepositoryProvider).reopenPost(postId);
+    if (!mounted) return;
+    res.when(
+      success: (_) {
+        ref.invalidate(myPostsProvider);
+        ref.invalidate(postsNotifierProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã mở lại tin lên bảng tin công khai'), backgroundColor: Colors.green),
+        );
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err.message), backgroundColor: Colors.red),
+        );
+      },
+    );
+  }
+
   Widget _buildMyPostsTab() {
     final postsAsync = ref.watch(myPostsProvider);
 
@@ -894,14 +917,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 6),
-                        child: Chip(
-                          label: Text(
-                            _postStatusLabel(post.status),
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                          backgroundColor: _postStatusColor(post.status),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
+                        child: Row(
+                          children: [
+                            Chip(
+                              label: Text(
+                                _postStatusLabel(post.status),
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                              backgroundColor: _postStatusColor(post.status),
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                            ),
+                            if (post.status == 'archived' || post.status == 'closed') ...[
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text('Mở lại tin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () => _handleReopenPost(post.id),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       PostCard(

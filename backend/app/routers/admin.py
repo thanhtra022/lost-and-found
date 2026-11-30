@@ -33,6 +33,7 @@ from app.schemas.post import (
 )
 from app.services.admin_report_service import AdminReportService
 from app.services.notification_service import NotificationService
+from app.services.post_lifecycle_service import PostLifecycleService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -266,6 +267,38 @@ def handle_comment_report(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
     return AdminReportService.handle_comment_report(db=db, report_id=report_id, req=req)
+
+
+@router.get("/posts/lifecycle")
+def get_post_lifecycle_stats(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    lost_days: int = Query(30, ge=1, le=365),
+    found_days: int = Query(90, ge=1, le=365),
+    purge_days: int = Query(180, ge=1, le=730),
+) -> dict[str, int]:
+    return PostLifecycleService.get_stats(
+        db=db, lost_days=lost_days, found_days=found_days, purge_days=purge_days
+    )
+
+
+@router.post("/posts/archive-stale")
+def archive_stale_posts(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    lost_days: int = Query(30, ge=1, le=365),
+    found_days: int = Query(90, ge=1, le=365),
+) -> dict[str, int | str]:
+    return PostLifecycleService.archive_stale_posts(db=db, lost_days=lost_days, found_days=found_days)
+
+
+@router.post("/posts/purge-expired")
+def purge_expired_posts(
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    purge_days: int = Query(180, ge=1, le=730),
+) -> dict[str, int | str]:
+    return PostLifecycleService.purge_expired_posts(db=db, purge_days=purge_days)
 
 
 @router.get("/users", response_model=list[UserResponse])
