@@ -288,6 +288,44 @@ class AdminReportService:
         return {"message": "Đã xóa bình luận vi phạm thành công"}
 
     @staticmethod
+    def delete_handled_post_report(
+        db: Session,
+        report_id: int,
+    ) -> dict[str, str]:
+        report = db.scalar(
+            select(PostReport)
+            .where(PostReport.id == report_id)
+            .with_for_update()
+        )
+        if report is None:
+            raise NotFoundException(
+                code="REPORT_NOT_FOUND",
+                message="Không tìm thấy báo cáo bài viết",
+            )
+
+        # Chỉ chặn xóa khi đang chờ xử lý; cho phép xóa cả "reviewed" (Đã bị ẩn) và "dismissed" (Đã bỏ qua)
+        if report.status == ReportStatus.OPEN:
+            raise ConflictException(
+                code="REPORT_STILL_OPEN",
+                message="Chỉ có thể xóa báo cáo đã xử lý hoặc đã bỏ qua",
+            )
+
+        if report.status == ReportStatus.REVIEWED:
+            post = db.scalar(select(Post).where(Post.id == report.post_id).with_for_update())
+            if post is not None and post.status == PostStatus.REJECTED:
+                raise ConflictException(
+                    code="POST_STILL_HIDDEN",
+                    message="Bài viết đang bị ẩn. Hãy hiện lại bài viết trước khi xóa khỏi mục",
+                )
+            if post is not None:
+                post.report_count = max(0, (post.report_count or 0) - 1)
+
+        db.delete(report)
+        db.commit()
+        return {"message": "Đã xóa mục báo cáo bài viết khỏi danh sách"}
+
+
+    @staticmethod
     def delete_handled_comment_report(
         db: Session,
         report_id: int,
@@ -303,10 +341,10 @@ class AdminReportService:
                 message="Không tìm thấy báo cáo bình luận",
             )
 
-        if report.status != ReportStatus.REVIEWED:
+        if report.status == ReportStatus.OPEN:
             raise ConflictException(
-                code="COMMENT_REPORT_NOT_REVIEWED",
-                message="Chỉ có thể xóa báo cáo bình luận đã được xử lý",
+                code="COMMENT_REPORT_STILL_OPEN",
+                message="Chỉ có thể xóa báo cáo bình luận đã xử lý hoặc đã bỏ qua",
             )
 
         db.delete(report)

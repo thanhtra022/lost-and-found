@@ -894,6 +894,7 @@ Future<void> _loadPendingClaimCount() async {
                       itemBuilder: (context, index) {
                         final item = filteredList[index];
                         final claimId = item['id'];
+                        final displayNumber = filteredList.length - index;
                         final postId = item['post_id'];
                         final desc =
                             (item['description'] as String?)?.trim() ?? '';
@@ -997,7 +998,7 @@ Future<void> _loadPendingClaimCount() async {
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        'Yêu cầu #$claimId',
+                                        'Yêu cầu #$displayNumber',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12,
@@ -3595,6 +3596,39 @@ Future<void> _loadPendingClaimCount() async {
                 ],
               ),
             ],
+            if (status == 'reviewed' || status == 'dismissed') ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (postStatus == 'rejected')
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.visibility_outlined,
+                          size: 16, color: Colors.white),
+                      label: const Text('Hiện lại bài viết',
+                          style: TextStyle(color: Colors.white)),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.success),
+                      onPressed: () => _confirmRestorePost(postId, postTitle),
+                    ),
+                  if (postStatus != 'rejected')
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: AppColors.error),
+                      label: const Text('Xóa khỏi mục',
+                          style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.error)),
+                      onPressed: () => _confirmDeleteReportRecord(
+                        endpoint: '/admin/reports/$reportId',
+                        targetLabel: 'bài viết',
+                      ),
+                    ),  
+                  
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -3744,6 +3778,30 @@ Future<void> _loadPendingClaimCount() async {
                 ],
               ),
             ],
+            if (status == 'reviewed' || status == 'dismissed') ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.delete_outline,
+                        size: 16, color: AppColors.error),
+                    label: const Text(
+                      'Xóa khỏi mục',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.error),
+                    ),
+                    onPressed: () => _confirmDeleteReportRecord(
+                      endpoint: '/admin/comment-reports/$reportId',
+                      targetLabel: 'bình luận',
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -3881,4 +3939,109 @@ Future<void> _loadPendingClaimCount() async {
       );
     }
   }
+
+
+  Future<void> _confirmDeleteReportRecord({
+    required String endpoint,
+    required String targetLabel,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Xóa khỏi danh sách báo cáo',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        content: Text(
+          'Xóa mục này khỏi danh sách báo cáo? Thao tác này không làm ảnh hưởng đến $targetLabel.',
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Xóa mục',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final res = await ref.read(dioClientProvider).dio.delete(endpoint);
+      if (!mounted) return;
+      final msg =
+          (res.data?['message'] as String?) ?? 'Đã xóa khỏi danh sách báo cáo';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+      );
+      await _loadOpenReportCount();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi xóa mục báo cáo';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+
+  Future<void> _confirmRestorePost(int postId, String postTitle) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hiện lại bài viết',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text('Cho bài viết "$postTitle" hiển thị lại trên bảng tin?',
+            style: const TextStyle(fontSize: 13)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hiện lại',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final res = await ref
+          .read(dioClientProvider)
+          .dio
+          .patch('/admin/posts/$postId/restore');
+      if (!mounted) return;
+      final msg = (res.data?['message'] as String?) ?? 'Đã hiện lại bài viết';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+      );
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi hiện lại bài viết';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
 }

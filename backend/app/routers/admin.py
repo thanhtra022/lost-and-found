@@ -219,6 +219,18 @@ def delete_handled_comment_report(
         report_id=report_id,
     )
 
+@router.delete("/reports/{report_id}")
+def delete_handled_post_report(
+    report_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return AdminReportService.delete_handled_post_report(
+        db=db,
+        report_id=report_id,
+    )
+
+
 @router.patch("/posts/{post_id}/restore")
 def restore_post_as_admin(
     post_id: int,
