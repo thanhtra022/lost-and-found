@@ -67,4 +67,6 @@ class ApiEndpoints {
   static const String adminUsers = '/admin/users';
   static String adminToggleUser(int id) => '/admin/users/$id/toggle-active';
   static const String adminStatistics = '/admin/statistics';
+
+    static String adminDeleteClaim(int id) => '/admin/claims/$id';
 }

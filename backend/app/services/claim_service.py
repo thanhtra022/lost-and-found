@@ -391,3 +391,36 @@ class ClaimService:
         db.commit()
         db.refresh(claim)
         return claim
+
+
+    @staticmethod
+    def delete_finished_claim(
+        db: Session,
+        claim_id: int,
+    ) -> dict[str, str]:
+        """Xóa yêu cầu đã kết thúc (đã trao trả / từ chối / hủy) mà không ảnh hưởng tin đăng."""
+        claim = db.scalar(
+            select(ClaimRequest)
+            .where(ClaimRequest.id == claim_id)
+            .with_for_update()
+        )
+        if not claim:
+            raise NotFoundException(
+                code="CLAIM_NOT_FOUND",
+                message="Không tìm thấy yêu cầu nhận đồ",
+            )
+
+        deletable_statuses = {
+            ClaimStatus.COMPLETED,
+            ClaimStatus.REJECTED,
+            ClaimStatus.CANCELLED,
+        }
+        if claim.status not in deletable_statuses:
+            raise ConflictException(
+                code="CLAIM_NOT_DELETABLE",
+                message="Chỉ có thể xóa yêu cầu đã trao trả, đã từ chối hoặc đã hủy",
+            )
+
+        db.delete(claim)
+        db.commit()
+        return {"message": "Đã xóa yêu cầu khỏi danh sách"}

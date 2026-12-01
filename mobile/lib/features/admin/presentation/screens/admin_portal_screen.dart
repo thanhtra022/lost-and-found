@@ -1464,6 +1464,45 @@ Future<void> _loadPendingClaimCount() async {
                                                   VisualDensity.compact,
                                             ),
                                           ),
+                                                                                ] else if (status == 'completed' ||
+                                            status == 'resolved' ||
+                                            status == 'rejected' ||
+                                            status == 'cancelled') ...[
+                                          OutlinedButton.icon(
+                                            onPressed: () =>
+                                                _confirmDeleteClaim(
+                                              claimId as int,
+                                              postTitle,
+                                              isLastItemOnPage:
+                                                  filteredList.length == 1,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 15,
+                                              color: AppColors.error,
+                                            ),
+                                            label: const Text(
+                                              'Xóa yêu cầu',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 12,
+                                                color: AppColors.error,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: AppColors.error,
+                                              side: const BorderSide(
+                                                color: AppColors.error,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 6,
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                          ),
                                         ],
                                       ],
                                     ),
@@ -3998,6 +4037,78 @@ Future<void> _loadPendingClaimCount() async {
       String errMsg = 'Lỗi xử lý báo cáo';
       if (e is DioException && e.response?.data is Map) {
         errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+
+    Future<void> _confirmDeleteClaim(
+    int claimId,
+    String postTitle, {
+    bool isLastItemOnPage = false,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Xóa yêu cầu trao trả',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        content: Text(
+          'Bạn có chắc muốn xóa yêu cầu nhận đồ của tin "$postTitle" khỏi danh sách? Thao tác này không làm ảnh hưởng đến tin đăng gốc.',
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Xóa yêu cầu',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final res = await ref
+          .read(dioClientProvider)
+          .dio
+          .delete('/admin/claims/$claimId');
+      if (!mounted) return;
+
+      final msg = (res.data?['message'] as String?) ??
+          'Đã xóa yêu cầu khỏi danh sách';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+      );
+
+      await _loadPendingClaimCount();
+      if (mounted) {
+        setState(() {
+          if (isLastItemOnPage && _claimPage > 1) {
+            _claimPage--;
+          }
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      String errMsg = 'Lỗi xóa yêu cầu trao trả';
+      if (e is DioException && e.response?.data is Map) {
+        errMsg =
+            (e.response?.data['error']?['message'] as String?) ?? errMsg;
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),

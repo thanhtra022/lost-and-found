@@ -279,3 +279,15 @@ def reject_claim(
         reason=req.admin_note,
     )
     return AdminClaimResponse.model_validate(claim)
+
+
+@router.delete("/admin/claims/{claim_id}")
+def delete_finished_claim(
+    claim_id: int,
+    _admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    return ClaimService.delete_finished_claim(
+        db=db,
+        claim_id=claim_id,
+    )
