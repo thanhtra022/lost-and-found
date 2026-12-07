@@ -104,7 +104,8 @@ class AdminReportService:
             if (
                 remaining_open == 0
                 and post.report_count < 3
-                
+                and post.status == PostStatus.PENDING
+                and post.reject_reason == AUTO_HIDE_REASON
             ):
                 post.status = PostStatus.APPROVED
                 post.reject_reason = None

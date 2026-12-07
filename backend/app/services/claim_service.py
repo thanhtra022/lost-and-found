@@ -57,10 +57,9 @@ class ClaimService:
             evidence_images=evidence_images or [],
             status=ClaimStatus.PENDING,
         )
+      
         db.add(claim)
-        db.commit()
-        db.refresh(claim)
-
+        db.flush();
         # Thông báo cho người nhặt được đồ
         NotificationService.create(
             db,
@@ -70,6 +69,8 @@ class ClaimService:
             body=f"Có người vừa gửi yêu cầu nhận lại món đồ trong bài '{post.title}'.",
             data={"post_id": post.id, "claim_id": claim.id},
         )
+        db.commit()
+        db.refresh(claim)
         return claim
 
     @staticmethod

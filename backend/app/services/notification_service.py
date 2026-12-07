@@ -14,6 +14,7 @@ class NotificationService:
         title: str,
         body: str,
         data: dict[str, Any] | None = None,
+        auto_commit: bool = False,
     ) -> Notification:
         notif = Notification(
             user_id=user_id,
@@ -24,6 +25,9 @@ class NotificationService:
             is_read=False,
         )
         db.add(notif)
-        db.commit()
-        db.refresh(notif)
+        if auto_commit:
+            db.commit()
+            db.refresh(notif)
+        else:
+            db.flush()
         return notif

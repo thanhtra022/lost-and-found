@@ -64,7 +64,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         _comments = data;
         _reportedCommentIds
           ..clear()
-          ..addAll(data.where((comment) => comment.hasReported).map((comment) => comment.id));
+          ..addAll(data
+              .where((comment) => comment.hasReported)
+              .map((comment) => comment.id));
         _loadingComments = false;
       }),
       failure: (_) => setState(() => _loadingComments = false),
@@ -80,14 +82,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Vui lòng đăng nhập để gửi bình luận'),
-          action: SnackBarAction(label: 'Đăng nhập', onPressed: () => context.push('/auth')),
+          action: SnackBarAction(
+              label: 'Đăng nhập', onPressed: () => context.push('/auth')),
         ),
       );
       return;
     }
 
     setState(() => _submittingComment = true);
-    final res = await ref.read(postsRepositoryProvider).createComment(postId, text);
+    final res =
+        await ref.read(postsRepositoryProvider).createComment(postId, text);
     if (!mounted) return;
     setState(() => _submittingComment = false);
 
@@ -100,14 +104,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       },
       failure: (err) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi gửi bình luận: ${err.message}'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Lỗi gửi bình luận: ${err.message}'),
+              backgroundColor: AppColors.error),
         );
       },
     );
   }
 
   Future<void> _deleteComment(int postId, int commentId) async {
-    final res = await ref.read(postsRepositoryProvider).deleteComment(postId, commentId);
+    final res = await ref
+        .read(postsRepositoryProvider)
+        .deleteComment(postId, commentId);
     if (!mounted) return;
     res.when(
       success: (_) {
@@ -115,12 +123,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           _comments.removeWhere((c) => c.id == commentId);
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã xóa bình luận'), backgroundColor: AppColors.success),
+          const SnackBar(
+              content: Text('Đã xóa bình luận'),
+              backgroundColor: AppColors.success),
         );
       },
       failure: (err) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi xóa bình luận: ${err.message}'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Lỗi xóa bình luận: ${err.message}'),
+              backgroundColor: AppColors.error),
         );
       },
     );
@@ -130,17 +142,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Đóng bài viết', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Đóng bài viết',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         content: const Text(
           'Bạn có chắc chắn muốn đóng tin này? Sau khi đóng, bài viết sẽ không nhận thêm yêu cầu nhận đồ nữa.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               Navigator.pop(ctx);
-              final res = await ref.read(postsRepositoryProvider).closePost(post.id);
+              final res =
+                  await ref.read(postsRepositoryProvider).closePost(post.id);
               if (!mounted) return;
               res.when(
                 success: (_) {
@@ -148,12 +163,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   showDialog(
                     context: context,
                     builder: (dCtx) => AlertDialog(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       title: const Row(
                         children: [
                           Icon(Icons.check_circle, color: AppColors.success),
                           SizedBox(width: 8),
-                          Text('Đóng tin thành công', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                          Text('Đóng tin thành công',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 18)),
                         ],
                       ),
                       content: const Text(
@@ -167,8 +185,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         ),
                         ElevatedButton.icon(
                           icon: const Icon(Icons.arrow_back, size: 18),
-                          label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                          label: const Text('Trở về',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white)),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary),
                           onPressed: () {
                             Navigator.pop(dCtx);
                             if (context.canPop()) {
@@ -184,12 +206,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 },
                 failure: (err) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lỗi đóng tin: ${err.message}'), backgroundColor: AppColors.error),
+                    SnackBar(
+                        content: Text('Lỗi đóng tin: ${err.message}'),
+                        backgroundColor: AppColors.error),
                   );
                 },
               );
             },
-            child: const Text('Xác nhận đóng', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Xác nhận đóng',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -198,7 +224,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
   void _showReportDialog({
     required String title,
-    required Future<Result<String>> Function(String reason, String? detail) onSubmit,
+    required Future<Result<String>> Function(String reason, String? detail)
+        onSubmit,
     VoidCallback? onReported,
   }) {
     final currentUser = ref.read(authNotifierProvider).user;
@@ -206,7 +233,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Vui lòng đăng nhập để báo cáo vi phạm'),
-          action: SnackBarAction(label: 'Đăng nhập', onPressed: () => context.push('/auth')),
+          action: SnackBarAction(
+              label: 'Đăng nhập', onPressed: () => context.push('/auth')),
         ),
       );
       return;
@@ -221,18 +249,23 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          title: Text(title,
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Chọn lý do báo cáo:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const Text('Chọn lý do báo cáo:',
+                    style: TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary)),
                 const SizedBox(height: 8),
                 RadioListTile<String>(
                   value: 'spam',
                   groupValue: selectedReason,
-                  title: const Text('Nội dung rác, quảng cáo (Spam)', style: TextStyle(fontSize: 13)),
+                  title: const Text('Nội dung rác, quảng cáo (Spam)',
+                      style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   onChanged: (v) => setDialogState(() {
@@ -243,7 +276,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 RadioListTile<String>(
                   value: 'scam',
                   groupValue: selectedReason,
-                  title: const Text('Lừa đảo, gian lận thông tin (Scam)', style: TextStyle(fontSize: 13)),
+                  title: const Text('Lừa đảo, gian lận thông tin (Scam)',
+                      style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   onChanged: (v) => setDialogState(() {
@@ -254,7 +288,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 RadioListTile<String>(
                   value: 'sensitive',
                   groupValue: selectedReason,
-                  title: const Text('Nội dung phản cảm, nhạy cảm', style: TextStyle(fontSize: 13)),
+                  title: const Text('Nội dung phản cảm, nhạy cảm',
+                      style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   onChanged: (v) => setDialogState(() {
@@ -265,7 +300,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 RadioListTile<String>(
                   value: 'other',
                   groupValue: selectedReason,
-                  title: const Text('Lý do khác...', style: TextStyle(fontSize: 13)),
+                  title: const Text('Lý do khác...',
+                      style: TextStyle(fontSize: 13)),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   onChanged: (v) => setDialogState(() => selectedReason = v!),
@@ -284,7 +320,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         : 'Mô tả chi tiết vi phạm (không bắt buộc)...',
                     errorText: detailError,
                     border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   maxLines: 2,
                 ),
@@ -304,7 +341,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       final detailText = detailController.text.trim();
                       if (selectedReason == 'other' && detailText.isEmpty) {
                         setDialogState(
-                          () => detailError = 'Vui lòng nhập mô tả chi tiết khi chọn "Lý do khác"',
+                          () => detailError =
+                              'Vui lòng nhập mô tả chi tiết khi chọn "Lý do khác"',
                         );
                         return;
                       }
@@ -321,12 +359,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         success: (msg) {
                           onReported?.call();
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+                            SnackBar(
+                                content: Text(msg),
+                                backgroundColor: AppColors.success),
                           );
                         },
                         failure: (err) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text('Lỗi: ${err.message}'), backgroundColor: AppColors.error),
+                            SnackBar(
+                                content: Text('Lỗi: ${err.message}'),
+                                backgroundColor: AppColors.error),
                           );
                         },
                       );
@@ -335,9 +377,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
                     )
-                  : const Text('Gửi báo cáo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  : const Text('Gửi báo cáo',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -369,21 +414,25 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       _isTogglingBookmark = true;
     });
 
-    final res = await ref.read(postsRepositoryProvider).toggleBookmark(widget.postId);
+    final res =
+        await ref.read(postsRepositoryProvider).toggleBookmark(widget.postId);
     if (!mounted) return;
 
     setState(() => _isTogglingBookmark = false);
 
     res.when(
       success: (serverBookmarked) {
-      setState(() => _isBookmarked = serverBookmarked);
-      ref.invalidate(myBookmarksProvider);
-      ref.invalidate(postDetailProvider(widget.postId));
-      ScaffoldMessenger.of(context).showSnackBar(
+        setState(() => _isBookmarked = serverBookmarked);
+        ref.invalidate(myBookmarksProvider);
+        ref.invalidate(postDetailProvider(widget.postId));
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(serverBookmarked ? 'Đã lưu tin vào danh sách yêu thích' : 'Đã bỏ lưu tin'),
+            content: Text(serverBookmarked
+                ? 'Đã lưu tin vào danh sách yêu thích'
+                : 'Đã bỏ lưu tin'),
             duration: const Duration(seconds: 2),
-            backgroundColor: serverBookmarked ? AppColors.primary : const Color(0xFF475569),
+            backgroundColor:
+                serverBookmarked ? AppColors.primary : const Color(0xFF475569),
           ),
         );
       },
@@ -436,7 +485,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               Navigator.pop(ctx);
               _deletePost(post.id);
             },
-            child: const Text('Xóa bài', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Xóa bài',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -500,9 +551,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ),
       ),
       data: (post) {
-        final isOwner = post.isOwner || (currentUser != null && currentUser.id == post.userId);
+        final isOwner = post.isOwner ||
+            (currentUser != null && currentUser.id == post.userId);
         final isAdmin = currentUser?.role == 'admin';
-        final canDelete = (isOwner || isAdmin) && !post.isResolved;
+        final canDelete =
+            (isOwner || isAdmin) && !post.isResolved && !post.isHandoverPending;
         final isLost = post.isLost;
         final hasImages = post.images.isNotEmpty;
 
@@ -528,27 +581,39 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               if (canDelete)
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.white),
-                  tooltip: isAdmin && !isOwner ? 'Quản trị viên xóa bài' : 'Xóa bài viết',
-                  onPressed: () => _confirmDeletePost(post, isAdmin: isAdmin && !isOwner),
+                  tooltip: isAdmin && !isOwner
+                      ? 'Quản trị viên xóa bài'
+                      : 'Xóa bài viết',
+                  onPressed: () =>
+                      _confirmDeletePost(post, isAdmin: isAdmin && !isOwner),
                 ),
               if (!isOwner && !isAdmin)
                 IconButton(
                   icon: Icon(
-                    (_hasReported ?? post.hasReported) ? Icons.flag : Icons.flag_outlined,
-                    color: (_hasReported ?? post.hasReported) ? Colors.amber : Colors.white,
+                    (_hasReported ?? post.hasReported)
+                        ? Icons.flag
+                        : Icons.flag_outlined,
+                    color: (_hasReported ?? post.hasReported)
+                        ? Colors.amber
+                        : Colors.white,
                   ),
-                  tooltip: (_hasReported ?? post.hasReported) ? 'Bạn đã báo cáo bài viết này' : 'Báo cáo bài viết',
+                  tooltip: (_hasReported ?? post.hasReported)
+                      ? 'Bạn đã báo cáo bài viết này'
+                      : 'Báo cáo bài viết',
                   onPressed: () {
                     if (_hasReported ?? post.hasReported) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Bạn đã gửi báo cáo cho bài viết này rồi')),
+                        const SnackBar(
+                            content: Text(
+                                'Bạn đã gửi báo cáo cho bài viết này rồi')),
                       );
                       return;
                     }
                     _showReportDialog(
                       title: 'Báo cáo bài viết vi phạm',
-                      onSubmit: (reason, detail) =>
-                          ref.read(postsRepositoryProvider).reportPost(post.id, reason, detail),
+                      onSubmit: (reason, detail) => ref
+                          .read(postsRepositoryProvider)
+                          .reportPost(post.id, reason, detail),
                       onReported: () {
                         if (!mounted) return;
                         setState(() => _hasReported = true);
@@ -568,11 +633,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         ),
                       )
                     : Icon(
-                        (_isBookmarked ?? post.isBookmarked) ? Icons.bookmark : Icons.bookmark_border,
-                        color: (_isBookmarked ?? post.isBookmarked) ? Colors.amber : Colors.white,
+                        (_isBookmarked ?? post.isBookmarked)
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        color: (_isBookmarked ?? post.isBookmarked)
+                            ? Colors.amber
+                            : Colors.white,
                       ),
-                tooltip: (_isBookmarked ?? post.isBookmarked) ? 'Bỏ lưu tin' : 'Lưu tin',
-                onPressed: _isTogglingBookmark ? null : () => _toggleBookmark(post),
+                tooltip: (_isBookmarked ?? post.isBookmarked)
+                    ? 'Bỏ lưu tin'
+                    : 'Lưu tin',
+                onPressed:
+                    _isTogglingBookmark ? null : () => _toggleBookmark(post),
               ),
               IconButton(
                 icon: const Icon(Icons.share_outlined),
@@ -581,7 +653,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   Clipboard.setData(ClipboardData(text: Uri.base.toString()));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Đã sao chép liên kết bài viết vào bộ nhớ tạm!'),
+                      content:
+                          Text('Đã sao chép liên kết bài viết vào bộ nhớ tạm!'),
                       duration: Duration(seconds: 2),
                     ),
                   );
@@ -602,7 +675,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       children: [
                         PageView.builder(
                           itemCount: post.images.length,
-                          onPageChanged: (index) => setState(() => _currentImageIndex = index),
+                          onPageChanged: (index) =>
+                              setState(() => _currentImageIndex = index),
                           itemBuilder: (context, index) {
                             final imgUrl = post.images[index].url;
                             return InteractiveViewer(
@@ -613,9 +687,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 imageUrl: imgUrl,
                                 fit: BoxFit.cover,
                                 width: double.infinity,
-                                placeholder: (_, __) => Container(color: Colors.grey.shade200),
+                                placeholder: (_, __) =>
+                                    Container(color: Colors.grey.shade200),
                                 errorWidget: (_, __, ___) => const Center(
-                                  child: Icon(Icons.broken_image, size: 48, color: Colors.grey),
+                                  child: Icon(Icons.broken_image,
+                                      size: 48, color: Colors.grey),
                                 ),
                               ),
                             );
@@ -627,14 +703,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             bottom: 12,
                             right: 16,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: Colors.black.withOpacity(0.6),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 '${_currentImageIndex + 1}/${post.images.length}',
-                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 12),
                               ),
                             ),
                           ),
@@ -661,10 +739,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Badge Loại tin + Trạng thái
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: isLost ? AppColors.lost : AppColors.found,
                               borderRadius: BorderRadius.circular(6),
@@ -678,10 +759,61 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          if (post.status == 'pending')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD97706),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'CHỜ DUYỆT',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          if (post.status == 'rejected')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.error,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'BỊ TỪ CHỐI',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          if (post.status == 'archived')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF475569),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'ĐÃ LƯU TRỮ',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
                           if (post.isResolved)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: AppColors.resolved,
                                 borderRadius: BorderRadius.circular(6),
@@ -695,10 +827,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                               ),
                             ),
-                          if (post.isHandoverPending) ...[
-                            const SizedBox(width: 8),
+                          if (post.isHandoverPending)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFD97706),
                                 borderRadius: BorderRadius.circular(6),
@@ -712,11 +844,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                               ),
                             ),
-                          ],
-                          if (post.isClosed) ...[
-                            const SizedBox(width: 8),
+                          if (post.isClosed)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF64748B),
                                 borderRadius: BorderRadius.circular(6),
@@ -730,9 +861,55 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
+                      if (post.rejectReason != null &&
+                          post.rejectReason!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.error_outline,
+                                  size: 18, color: AppColors.error),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      post.status == 'rejected'
+                                          ? 'Lý do từ chối:'
+                                          : 'Thông báo từ hệ thống / Quản trị viên:',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      post.rejectReason!.trim(),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF991B1B),
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
 
                       // Tiêu đề bài đăng
@@ -750,7 +927,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       // Thời gian đăng
                       Text(
                         'Đăng ngày ${DateFormat('HH:mm - dd/MM/yyyy').format(post.createdAt)}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 16),
                       const Divider(),
@@ -769,10 +947,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       const SizedBox(height: 12),
                       _buildDetailRow(
                         title: 'Thời gian xảy ra',
-                        value: DateFormat('HH:mm, dd/MM/yyyy').format(post.eventTime),
+                        value: DateFormat('HH:mm, dd/MM/yyyy')
+                            .format(post.eventTime),
                       ),
 
-                      if (post.storageNote != null && post.storageNote!.isNotEmpty) ...[
+                      if (post.storageNote != null &&
+                          post.storageNote!.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildDetailRow(
                           title: 'Nơi cất giữ hiện tại',
@@ -787,12 +967,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       // Mô tả chi tiết
                       const Text(
                         'Mô tả chi tiết',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         post.description,
-                        style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.textPrimary),
+                        style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: AppColors.textPrimary),
                       ),
 
                       // Đặc điểm bí mật (nếu là chủ bài hoặc admin)
@@ -810,18 +994,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             children: [
                               const Row(
                                 children: [
-                                  Icon(Icons.visibility_off_outlined, size: 18, color: Colors.amber),
+                                  Icon(Icons.visibility_off_outlined,
+                                      size: 18, color: Colors.amber),
                                   SizedBox(width: 6),
                                   Text(
                                     'Đặc điểm bí mật (Chỉ người đăng và Admin thấy):',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 post.secretDetails!,
-                                style: const TextStyle(fontSize: 13, color: Colors.black87),
+                                style: const TextStyle(
+                                    fontSize: 13, color: Colors.black87),
                               ),
                             ],
                           ),
@@ -835,16 +1023,19 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       // Người đăng tin
                       const Text(
                         'Người đăng tin',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           CircleAvatar(
                             radius: 24,
-                            backgroundColor: AppColors.primary.withOpacity(0.15),
+                            backgroundColor:
+                                AppColors.primary.withOpacity(0.15),
                             backgroundImage: post.author.avatarUrl != null
-                                ? CachedNetworkImageProvider(post.author.avatarUrl!)
+                                ? CachedNetworkImageProvider(
+                                    post.author.avatarUrl!)
                                 : null,
                             child: post.author.avatarUrl == null
                                 ? Text(
@@ -869,23 +1060,30 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     Flexible(
                                       child: Text(
                                         post.author.fullName,
-                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                        style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     if (post.author.reputationScore > 0) ...[
                                       const SizedBox(width: 8),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFFFFBEB),
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(color: const Color(0xFFFDE68A)),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                              color: const Color(0xFFFDE68A)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.stars_rounded, size: 14, color: Color(0xFFD97706)),
+                                            const Icon(Icons.stars_rounded,
+                                                size: 14,
+                                                color: Color(0xFFD97706)),
                                             const SizedBox(width: 3),
                                             Text(
                                               '${post.author.reputationScore} điểm uy tín',
@@ -906,16 +1104,21 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                   post.author.reputationScore >= 10
                                       ? 'Người tốt việc tốt • Sinh viên Cao Thắng'
                                       : 'Sinh viên Cao Thắng',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
                           ),
-                          if (post.contactPhone != null && post.contactPhone!.isNotEmpty)
+                          if (post.contactPhone != null &&
+                              post.contactPhone!.isNotEmpty)
                             IconButton.filled(
                               icon: const Icon(Icons.phone),
-                              style: IconButton.styleFrom(backgroundColor: AppColors.primary),
-                              onPressed: () => _makePhoneCall(post.contactPhone!),
+                              style: IconButton.styleFrom(
+                                  backgroundColor: AppColors.primary),
+                              onPressed: () =>
+                                  _makePhoneCall(post.contactPhone!),
                             ),
                         ],
                       ),
@@ -944,9 +1147,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(title,
+            style:
+                const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
         const SizedBox(height: 2),
-        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary)),
       ],
     );
   }
@@ -974,7 +1183,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(10),
@@ -983,12 +1193,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.check_circle_outline, size: 18, color: AppColors.success),
+                    Icon(Icons.check_circle_outline,
+                        size: 18, color: AppColors.success),
                     SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         'ĐÃ TRAO TRẢ XONG',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.success),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.success),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -999,12 +1213,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             const SizedBox(width: 12),
             ElevatedButton.icon(
               icon: const Icon(Icons.arrow_back, size: 18),
-              label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text('Trở về',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () {
                 if (context.canPop()) {
@@ -1044,12 +1261,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.hourglass_top_rounded, color: Color(0xFFD97706), size: 22),
+              const Icon(Icons.hourglass_top_rounded,
+                  color: Color(0xFFD97706), size: 22),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   isMyAccepted
-                      ? 'Đơn của bạn đã được duyệt!\nVui lòng mang mã nhận đồ và thẻ SV/CCCD đến văn phòng/bàn bảo vệ để nhận lại đồ.'
+                      ? 'Đơn của bạn đã được duyệt!\nVui lòng mang mã nhận đồ và thẻ SV/CCCD đến Phòng CTCT-HSSV để nhận lại đồ.'
                       : 'MÓN ĐỒ ĐANG CHỜ TRAO TRẢ CHO CHỦ NHÂN',
                   style: const TextStyle(
                     fontSize: 13,
@@ -1082,7 +1300,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
                 decoration: BoxDecoration(
                   color: Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(10),
@@ -1091,12 +1310,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.lock_outline, size: 18, color: Color(0xFF64748B)),
+                    Icon(Icons.lock_outline,
+                        size: 18, color: Color(0xFF64748B)),
                     SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         'BÀI VIẾT ĐÃ ĐÓNG',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1107,12 +1330,85 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             const SizedBox(width: 12),
             ElevatedButton.icon(
               icon: const Icon(Icons.arrow_back, size: 18),
-              label: const Text('Trở về', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text('Trở về',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop(true);
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (post.status == 'archived') {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.archive_outlined,
+                        size: 18, color: Color(0xFF475569)),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'BÀI VIẾT ĐÃ LƯU TRỮ',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF475569)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Trở về',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () {
                 if (context.canPop()) {
@@ -1128,6 +1424,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
 
     if (isOwner) {
+      final canClose = post.status == 'approved';
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
@@ -1142,25 +1439,34 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ),
         child: Row(
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.lock_outline, color: Color(0xFF64748B)),
-                label: const Text('Đóng tin', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.bold)),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+            if (canClose) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon:
+                      const Icon(Icons.lock_outline, color: Color(0xFF64748B)),
+                  label: const Text('Đóng tin',
+                      style: TextStyle(
+                          color: Color(0xFF334155),
+                          fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  onPressed: () => _confirmClosePost(post),
                 ),
-                onPressed: () => _confirmClosePost(post),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
+
             Expanded(
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.edit),
                 label: const Text('Sửa tin'),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary),
                 onPressed: () async {
-                  final result = await context.push('/post/${post.id}/edit', extra: post);
+                  final result =
+                      await context.push('/post/${post.id}/edit', extra: post);
                   if (result == true || mounted) {
                     ref.invalidate(postDetailProvider(post.id));
                   }
@@ -1191,18 +1497,26 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
               decoration: BoxDecoration(
-                color: isAccepted ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                color: isAccepted
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFFFFBEB),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isAccepted ? AppColors.success.withOpacity(0.5) : const Color(0xFFFDE68A),
+                  color: isAccepted
+                      ? AppColors.success.withOpacity(0.5)
+                      : const Color(0xFFFDE68A),
                 ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    isAccepted ? Icons.check_circle : Icons.hourglass_top_rounded,
-                    color: isAccepted ? AppColors.success : const Color(0xFFD97706),
+                    isAccepted
+                        ? Icons.check_circle
+                        : Icons.hourglass_top_rounded,
+                    color: isAccepted
+                        ? AppColors.success
+                        : const Color(0xFFD97706),
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -1214,7 +1528,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: isAccepted ? AppColors.success : const Color(0xFFB45309),
+                        color: isAccepted
+                            ? AppColors.success
+                            : const Color(0xFFB45309),
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -1242,7 +1558,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               if (currentUser == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: const Text('Vui lòng đăng nhập để gửi yêu cầu nhận lại đồ'),
+                    content: const Text(
+                        'Vui lòng đăng nhập để gửi yêu cầu nhận lại đồ'),
                     action: SnackBarAction(
                       label: 'Đăng nhập',
                       textColor: Colors.amber,
@@ -1263,7 +1580,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             ),
             child: const Text(
               'Gửi yêu cầu nhận lại đồ',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white),
             ),
           ),
         );
@@ -1285,7 +1605,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             icon: const Icon(Icons.phone, color: Colors.white),
             label: const Text(
               'Gọi cho người báo mất',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1296,7 +1619,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 _makePhoneCall(post.contactPhone!);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Người đăng chưa để lại số điện thoại')),
+                  const SnackBar(
+                      content: Text('Người đăng chưa để lại số điện thoại')),
                 );
               }
             },
@@ -1346,7 +1670,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   maxLines: 4,
                   decoration: const InputDecoration(
                     hintText: 'Thêm bình luận hoặc manh mối...',
-                    hintStyle: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    hintStyle:
+                        TextStyle(fontSize: 13, color: AppColors.textSecondary),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(vertical: 8),
@@ -1358,11 +1683,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.primary),
                       )
-                    : const Icon(Icons.send_rounded, color: AppColors.primary, size: 20),
+                    : const Icon(Icons.send_rounded,
+                        color: AppColors.primary, size: 20),
                 tooltip: 'Gửi bình luận',
-                onPressed: _submittingComment ? null : () => _sendComment(post.id),
+                onPressed:
+                    _submittingComment ? null : () => _sendComment(post.id),
               ),
             ],
           ),
@@ -1376,7 +1704,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             alignment: Alignment.center,
             child: const Text(
               'Chưa có bình luận nào. Hãy để lại lời nhắn hoặc manh mối nhé!',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
+              style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  fontStyle: FontStyle.italic),
               textAlign: TextAlign.center,
             ),
           )
@@ -1389,7 +1720,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             itemBuilder: (context, index) {
               final comment = _comments[index];
               final canDelete = currentUser != null &&
-                  (currentUser.id == comment.userId || currentUser.role == 'admin');
+                  (currentUser.id == comment.userId ||
+                      currentUser.role == 'admin');
 
               return Container(
                 padding: const EdgeInsets.all(12),
@@ -1430,23 +1762,28 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               Flexible(
                                 child: Text(
                                   comment.user.fullName,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (comment.user.reputationScore > 0) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFFBEB),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                    border: Border.all(
+                                        color: const Color(0xFFFDE68A)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.stars_rounded, size: 11, color: Color(0xFFD97706)),
+                                      const Icon(Icons.stars_rounded,
+                                          size: 11, color: Color(0xFFD97706)),
                                       const SizedBox(width: 2),
                                       Text(
                                         '${comment.user.reputationScore}',
@@ -1462,16 +1799,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               ],
                               const Spacer(),
                               Text(
-                                DateFormat('HH:mm dd/MM').format(comment.createdAt),
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                DateFormat('HH:mm dd/MM')
+                                    .format(comment.createdAt),
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
                               ),
-                              if (currentUser?.id != comment.userId && currentUser?.role != 'admin') ...[
+                              if (currentUser?.id != comment.userId &&
+                                  currentUser?.role != 'admin') ...[
                                 const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () {
-                                    if (_reportedCommentIds.contains(comment.id)) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Bạn đã báo cáo bình luận này rồi')),
+                                    if (_reportedCommentIds
+                                        .contains(comment.id)) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                            content: Text(
+                                                'Bạn đã báo cáo bình luận này rồi')),
                                       );
                                       return;
                                     }
@@ -1479,8 +1824,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       title: 'Báo cáo bình luận vi phạm',
                                       onSubmit: (reason, detail) => ref
                                           .read(postsRepositoryProvider)
-                                          .reportComment(post.id, comment.id, reason, detail),
-                                      onReported: () => setState(() => _reportedCommentIds.add(comment.id)),
+                                          .reportComment(post.id, comment.id,
+                                              reason, detail),
+                                      onReported: () => setState(() =>
+                                          _reportedCommentIds.add(comment.id)),
                                     );
                                   },
                                   child: Padding(
@@ -1490,7 +1837,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                           ? Icons.flag
                                           : Icons.flag_outlined,
                                       size: 15,
-                                      color: _reportedCommentIds.contains(comment.id)
+                                      color: _reportedCommentIds
+                                              .contains(comment.id)
                                           ? AppColors.warning
                                           : Colors.grey,
                                     ),
@@ -1500,10 +1848,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               if (canDelete) ...[
                                 const SizedBox(width: 4),
                                 InkWell(
-                                  onTap: () => _deleteComment(post.id, comment.id),
+                                  onTap: () =>
+                                      _deleteComment(post.id, comment.id),
                                   child: const Padding(
                                     padding: EdgeInsets.all(2.0),
-                                    child: Icon(Icons.delete_outline, size: 15, color: Colors.grey),
+                                    child: Icon(Icons.delete_outline,
+                                        size: 15, color: Colors.grey),
                                   ),
                                 ),
                               ],

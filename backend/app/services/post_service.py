@@ -436,6 +436,11 @@ class PostService:
                 code="CANNOT_CLOSE_RESOLVED_POST",
                 message="Không thể đóng bài viết đang chờ hoặc đã hoàn tất trao trả",
             )
+        if post.status != PostStatus.APPROVED:
+            raise ConflictException(
+                code="INVALID_STATE_TRANSITION",
+                message="Chỉ có thể đóng bài viết đang ở trạng thái công khai",
+            )
 
         post.status = PostStatus.CLOSED
 
@@ -518,6 +523,10 @@ class PostService:
         if post.user_id == current_user.id:
             raise BadRequestException(
                 code="CANNOT_REPORT_OWN_POST", message="Bạn không thể tự báo cáo bài viết của chính mình"
+            )
+        if post.status not in (PostStatus.APPROVED, PostStatus.HANDOVER_PENDING):
+            raise BadRequestException(
+                code="POST_NOT_REPORTABLE", message="Chỉ có thể báo cáo bài viết đang ở trạng thái công khai"
             )
 
         existing = db.scalar(
@@ -676,8 +685,7 @@ class PostService:
             content=req.content.strip(),
         )
         db.add(comment)
-        db.commit()
-        db.refresh(comment)
+        db.flush()  
 
         # Notify post owner if commenter is not post owner
         if current_user.id != post.user_id:
@@ -689,6 +697,8 @@ class PostService:
                 body=f"{current_user.full_name} đã bình luận: '{comment.content[:50]}...'",
                 data={"post_id": post.id, "comment_id": comment.id},
             )
+        db.commit()  # Commit after creating notification to ensure comment ID is valid
+        db.refresh(comment)  # Refresh to get the latest state of the comment after commit
 
         return CommentResponse.model_validate(comment)
 
