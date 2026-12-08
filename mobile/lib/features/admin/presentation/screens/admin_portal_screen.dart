@@ -32,8 +32,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   Timer? _userSearchDebounce;
   String _userSearchQuery = '';
   String _claimSearchQuery = '';
-  final TextEditingController _claimSearchController =
-    TextEditingController();
+  final TextEditingController _claimSearchController = TextEditingController();
   Timer? _claimSearchDebounce;
   int _claimPage = 1;
 
@@ -68,48 +67,44 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   }
 
   Future<void> _loadPendingPostCount() async {
-  try {
-    final response = await ref.read(dioClientProvider).dio.get(
-      '/admin/posts/pending',
-      queryParameters: {'page': 1, 'limit': 1},
-    );
-
-    final count = response.data?['total'];
-    if (count is! int) {
-      throw const FormatException(
-        'API /admin/posts/pending không trả về total hợp lệ',
+    try {
+      final response = await ref.read(dioClientProvider).dio.get(
+        '/admin/posts/pending',
+        queryParameters: {'page': 1, 'limit': 1},
       );
+
+      final count = response.data?['total'];
+      if (count is! int) {
+        throw const FormatException(
+          'API /admin/posts/pending không trả về total hợp lệ',
+        );
+      }
+
+      if (!mounted) return;
+      setState(() => _pendingPostCount = count);
+    } catch (e) {
+      debugPrint('Không thể tải số tin chờ duyệt: $e');
     }
-
-    if (!mounted) return;
-    setState(() => _pendingPostCount = count);
-  } catch (e) {
-    debugPrint('Không thể tải số tin chờ duyệt: $e');
   }
-}
 
+  Future<void> _loadPendingClaimCount() async {
+    try {
+      final response =
+          await ref.read(dioClientProvider).dio.get('/admin/claims/counts');
 
-Future<void> _loadPendingClaimCount() async {
-  try {
-    final response = await ref
-        .read(dioClientProvider)
-        .dio
-        .get('/admin/claims/counts');
+      final count = response.data?['pending'];
+      if (count is! int) {
+        throw const FormatException(
+          'API /admin/claims/counts không trả về pending hợp lệ',
+        );
+      }
 
-    final count = response.data?['pending'];
-    if (count is! int) {
-      throw const FormatException(
-        'API /admin/claims/counts không trả về pending hợp lệ',
-      );
+      if (!mounted) return;
+      setState(() => _pendingClaimCount = count);
+    } catch (e) {
+      debugPrint('Không thể tải số yêu cầu trao trả chờ đối chiếu: $e');
     }
-
-    if (!mounted) return;
-    setState(() => _pendingClaimCount = count);
-  } catch (e) {
-    debugPrint('Không thể tải số yêu cầu trao trả chờ đối chiếu: $e');
   }
-}
-
 
   @override
   void dispose() {
@@ -321,7 +316,8 @@ Future<void> _loadPendingClaimCount() async {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return _buildTabError('Lỗi tải danh sách chờ duyệt', snapshot.error, () => setState(() {}));
+                return _buildTabError('Lỗi tải danh sách chờ duyệt',
+                    snapshot.error, () => setState(() {}));
               }
               final data = snapshot.data?.data;
               final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -330,16 +326,22 @@ Future<void> _loadPendingClaimCount() async {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.check_circle_outline, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                      Icon(Icons.check_circle_outline,
+                          size: 64,
+                          color: AppColors.success.withValues(alpha: 0.7)),
                       const SizedBox(height: 12),
                       const Text(
                         'Tất cả bài viết đã được kiểm duyệt!',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'Hiện không có bài viết nào đang chờ duyệt',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(
+                            fontSize: 13, color: AppColors.textSecondary),
                       ),
                     ],
                   ),
@@ -347,319 +349,337 @@ Future<void> _loadPendingClaimCount() async {
               }
 
               return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final postId = item['id'] as int;
-            final isLost = item['type'] == 'lost';
-            final title = (item['title'] as String?) ?? 'Tin không tiêu đề';
-            final desc = (item['description'] as String?) ?? '';
-            final category = item['category'] as Map<String, dynamic>?;
-            final categoryName =
-                (category?['name'] as String?) ?? 'Chưa phân loại';
-            final categoryIcon = category?['icon'] as String?;
-            final location = item['location'] as Map<String, dynamic>?;
-            final locationName =
-                (location?['name'] as String?) ?? 'Chưa rõ vị trí';
-            final author = item['author'] as Map<String, dynamic>?;
-            final authorName =
-                (author?['full_name'] as String?) ?? 'Người dùng';
-            final images = (item['images'] as List<dynamic>?) ?? [];
-            final firstImage =
-                images.isNotEmpty ? (images[0]['url'] as String?) : null;
-            final contactPhone = (item['contact_phone'] as String?)?.trim();
-            final reportCount = (item['report_count'] as int?) ?? 0;
-            final createdAtStr = item['created_at'] as String?;
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final postId = item['id'] as int;
+                  final isLost = item['type'] == 'lost';
+                  final title =
+                      (item['title'] as String?) ?? 'Tin không tiêu đề';
+                  final desc = (item['description'] as String?) ?? '';
+                  final category = item['category'] as Map<String, dynamic>?;
+                  final categoryName =
+                      (category?['name'] as String?) ?? 'Chưa phân loại';
+                  final categoryIcon = category?['icon'] as String?;
+                  final location = item['location'] as Map<String, dynamic>?;
+                  final locationName =
+                      (location?['name'] as String?) ?? 'Chưa rõ vị trí';
+                  final author = item['author'] as Map<String, dynamic>?;
+                  final authorName =
+                      (author?['full_name'] as String?) ?? 'Người dùng';
+                  final images = (item['images'] as List<dynamic>?) ?? [];
+                  final firstImage =
+                      images.isNotEmpty ? (images[0]['url'] as String?) : null;
+                  final contactPhone =
+                      (item['contact_phone'] as String?)?.trim();
+                  final reportCount = (item['report_count'] as int?) ?? 0;
+                  final createdAtStr = item['created_at'] as String?;
 
-            String formattedTime = '';
-            if (createdAtStr != null) {
-              try {
-                final dt = DateTime.parse(createdAtStr).toLocal();
-                formattedTime = DateFormat('dd/MM HH:mm').format(dt);
-              } catch (_) {}
-            }
+                  String formattedTime = '';
+                  if (createdAtStr != null) {
+                    try {
+                      final dt = DateTime.parse(createdAtStr).toLocal();
+                      formattedTime = DateFormat('dd/MM HH:mm').format(dt);
+                    } catch (_) {}
+                  }
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 14),
-              elevation: 1.5,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side:
-                    BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header: Type badge + Category + Time
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isLost
-                                ? AppColors.lost.withValues(alpha: 0.12)
-                                : AppColors.found.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isLost ? 'MẤT ĐỒ' : 'NHẶT ĐƯỢC',
-                            style: TextStyle(
-                              color: isLost ? AppColors.lost : AppColors.found,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                        if (reportCount > 0) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.flag,
-                                    size: 12, color: AppColors.error),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'Bị báo cáo ($reportCount)',
-                                  style: const TextStyle(
-                                    color: AppColors.error,
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    elevation: 1.5,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                          color: AppColors.border.withValues(alpha: 0.6)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Header: Type badge + Category + Time
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: isLost
+                                      ? AppColors.lost.withValues(alpha: 0.12)
+                                      : AppColors.found.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isLost ? 'MẤT ĐỒ' : 'NHẶT ĐƯỢC',
+                                  style: TextStyle(
+                                    color: isLost
+                                        ? AppColors.lost
+                                        : AppColors.found,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(width: 8),
-                        Icon(CategoryIconHelper.getIcon(categoryIcon),
-                            size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 4),
-                        Text(
-                          categoryName,
-                          style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary),
-                        ),
-                        const Spacer(),
-                        if (formattedTime.isNotEmpty)
-                          Text(
-                            formattedTime,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.textMuted),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Main Content: Thumbnail + Info
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Image Thumbnail with count badge
-                        Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                width: 84,
-                                height: 84,
-                                color: const Color(0xFFF1F5F9),
-                                child: (firstImage != null &&
-                                        firstImage.isNotEmpty)
-                                    ? CachedNetworkImage(
-                                        imageUrl: firstImage,
-                                        width: 84,
-                                        height: 84,
-                                        fit: BoxFit.cover,
-                                        placeholder: (_, __) => const Center(
-                                          child: SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2),
-                                          ),
-                                        ),
-                                        errorWidget: (_, __, ___) => const Icon(
-                                          Icons.broken_image_outlined,
-                                          color: Color(0xFF94A3B8),
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.image_not_supported_outlined,
-                                        color: Color(0xFF94A3B8),
-                                        size: 32,
-                                      ),
                               ),
-                            ),
-                            if (images.length > 1)
-                              Positioned(
-                                bottom: 4,
-                                right: 4,
-                                child: Container(
+                              if (reportCount > 0) ...[
+                                const SizedBox(width: 6),
+                                Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 5, vertical: 2),
+                                      horizontal: 7, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.65),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color:
+                                        AppColors.error.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Text(
-                                    '+${images.length - 1}',
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.flag,
+                                          size: 12, color: AppColors.error),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'Bị báo cáo ($reportCount)',
+                                        style: const TextStyle(
+                                          color: AppColors.error,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
+                              ],
+                              const SizedBox(width: 8),
+                              Icon(CategoryIconHelper.getIcon(categoryIcon),
+                                  size: 14, color: AppColors.textSecondary),
+                              const SizedBox(width: 4),
+                              Text(
+                                categoryName,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary),
                               ),
-                          ],
-                        ),
-                        const SizedBox(width: 12),
+                              const Spacer(),
+                              if (formattedTime.isNotEmpty)
+                                Text(
+                                  formattedTime,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppColors.textMuted),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
 
-                        // Post info
-                        Expanded(
-                          child: Column(
+                          // Main Content: Thumbnail + Info
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: AppColors.textPrimary),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                desc,
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
-                                    height: 1.3),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
+                              // Image Thumbnail with count badge
+                              Stack(
                                 children: [
-                                  const Icon(Icons.person_outline,
-                                      size: 14, color: AppColors.primary),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      authorName,
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      width: 84,
+                                      height: 84,
+                                      color: const Color(0xFFF1F5F9),
+                                      child: (firstImage != null &&
+                                              firstImage.isNotEmpty)
+                                          ? CachedNetworkImage(
+                                              imageUrl: firstImage,
+                                              width: 84,
+                                              height: 84,
+                                              fit: BoxFit.cover,
+                                              placeholder: (_, __) =>
+                                                  const Center(
+                                                child: SizedBox(
+                                                  width: 20,
+                                                  height: 20,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2),
+                                                ),
+                                              ),
+                                              errorWidget: (_, __, ___) =>
+                                                  const Icon(
+                                                Icons.broken_image_outlined,
+                                                color: Color(0xFF94A3B8),
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons
+                                                  .image_not_supported_outlined,
+                                              color: Color(0xFF94A3B8),
+                                              size: 32,
+                                            ),
                                     ),
                                   ),
-                                  if (contactPhone != null &&
-                                      contactPhone.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    const Icon(Icons.phone_outlined,
-                                        size: 13, color: AppColors.textMuted),
-                                    const SizedBox(width: 2),
+                                  if (images.length > 1)
+                                    Positioned(
+                                      bottom: 4,
+                                      right: 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.65),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          '+${images.length - 1}',
+                                          style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+
+                              // Post info
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      contactPhone,
+                                      title,
                                       style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: AppColors.textPrimary),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      desc,
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                          height: 1.3),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.person_outline,
+                                            size: 14, color: AppColors.primary),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            authorName,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.textPrimary),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (contactPhone != null &&
+                                            contactPhone.isNotEmpty) ...[
+                                          const SizedBox(width: 6),
+                                          const Icon(Icons.phone_outlined,
+                                              size: 13,
+                                              color: AppColors.textMuted),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            contactPhone,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.location_on_outlined,
+                                            size: 14,
+                                            color: AppColors.secondary),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            locationName,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Row(
-                                children: [
-                                  const Icon(Icons.location_on_outlined,
-                                      size: 14, color: AppColors.secondary),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      locationName,
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1),
-                    const SizedBox(height: 10),
+                          const SizedBox(height: 12),
+                          const Divider(height: 1),
+                          const SizedBox(height: 10),
 
-                    // Actions Row
-                    Row(
-                      children: [
-                        TextButton.icon(
-                          onPressed: () => context.push('/post/$postId'),
-                          icon: const Icon(Icons.visibility_outlined, size: 16),
-                          label: const Text('Xem chi tiết',
-                              style: TextStyle(fontSize: 13)),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            visualDensity: VisualDensity.compact,
+                          // Actions Row
+                          Row(
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => context.push('/post/$postId'),
+                                icon: const Icon(Icons.visibility_outlined,
+                                    size: 16),
+                                label: const Text('Xem chi tiết',
+                                    style: TextStyle(fontSize: 13)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                              const Spacer(),
+                              OutlinedButton(
+                                onPressed: () =>
+                                    _showRejectDialog(postId, title),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side:
+                                      const BorderSide(color: AppColors.error),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 8),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                child: const Text('Từ chối',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                onPressed: () => _confirmApprove(postId, title),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.success,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 8),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                child: const Text('Phê duyệt',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white)),
+                              ),
+                            ],
                           ),
-                        ),
-                        const Spacer(),
-                        OutlinedButton(
-                          onPressed: () => _showRejectDialog(postId, title),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 8),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          child: const Text('Từ chối',
-                              style: TextStyle(fontWeight: FontWeight.w600)),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => _confirmApprove(postId, title),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.success,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          child: const Text('Phê duyệt',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white)),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
+                  );
+                },
+              );
             },
           ),
         ),
@@ -692,16 +712,21 @@ Future<void> _loadPendingClaimCount() async {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.cleaning_services_outlined, size: 18, color: AppColors.primary),
+                  const Icon(Icons.cleaning_services_outlined,
+                      size: 18, color: AppColors.primary),
                   const SizedBox(width: 6),
                   const Text(
                     'Dọn dẹp tin quá hạn',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: AppColors.primary),
                   ),
                   const Spacer(),
                   Text(
                     'Đang lưu trữ: $archivedTotal',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -712,7 +737,8 @@ Future<void> _loadPendingClaimCount() async {
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.archive_outlined, size: 15),
-                    label: Text('Lưu trữ tin cũ ($archivable)', style: const TextStyle(fontSize: 12)),
+                    label: Text('Lưu trữ tin cũ ($archivable)',
+                        style: const TextStyle(fontSize: 12)),
                     onPressed: archivable == 0
                         ? null
                         : () => _runLifecycleAction(
@@ -723,12 +749,15 @@ Future<void> _loadPendingClaimCount() async {
                             ),
                   ),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 15, color: AppColors.error),
+                    icon: const Icon(Icons.delete_sweep_outlined,
+                        size: 15, color: AppColors.error),
                     label: Text(
                       'Xóa vĩnh viễn + Cloudinary ($purgeable)',
-                      style: const TextStyle(fontSize: 12, color: AppColors.error),
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.error),
                     ),
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.error)),
+                    style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.error)),
                     onPressed: purgeable == 0
                         ? null
                         : () => _runLifecycleAction(
@@ -757,14 +786,21 @@ Future<void> _loadPendingClaimCount() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(confirmTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(confirmTitle,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         content: Text(confirmMessage, style: const TextStyle(fontSize: 13)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: isDestructive ? AppColors.error : AppColors.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    isDestructive ? AppColors.error : AppColors.primary),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xác nhận', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Xác nhận',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -829,14 +865,14 @@ Future<void> _loadPendingClaimCount() async {
     }
     return FutureBuilder(
       future: ref.read(dioClientProvider).dio.get(
-      '/admin/claims',
-      queryParameters: {
-        if (_claimSearchQuery.isNotEmpty) 'q': _claimSearchQuery,
-        if (selectedStatus != null) 'status': selectedStatus,
-        'page': _claimPage,
-        'limit': 20,
-      },
-    ),
+        '/admin/claims',
+        queryParameters: {
+          if (_claimSearchQuery.isNotEmpty) 'q': _claimSearchQuery,
+          if (selectedStatus != null) 'status': selectedStatus,
+          'page': _claimPage,
+          'limit': 20,
+        },
+      ),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
@@ -849,7 +885,6 @@ Future<void> _loadPendingClaimCount() async {
         final pageData = snapshot.data?.data as Map<String, dynamic>?;
         final rawList = (pageData?['items'] as List<dynamic>?) ?? [];
         final total = (pageData?['total'] as int?) ?? 0;
-        
 
         final filteredList = rawList.where((c) {
           final s = c['status'] as String? ?? 'pending';
@@ -861,7 +896,6 @@ Future<void> _loadPendingClaimCount() async {
           return true;
         }).toList();
 
-        
         final hasFilter =
             _claimSearchQuery.isNotEmpty || selectedStatus != null;
 
@@ -914,13 +948,13 @@ Future<void> _loadPendingClaimCount() async {
             const Divider(height: 1),
             Expanded(
               child: filteredList.isEmpty
-                ? Center(
-                    child: Text(
-                      hasFilter
-                          ? 'Không tìm thấy yêu cầu phù hợp'
-                          : 'Chưa có yêu cầu nhận đồ nào',
-                    ),
-                  )
+                  ? Center(
+                      child: Text(
+                        hasFilter
+                            ? 'Không tìm thấy yêu cầu phù hợp'
+                            : 'Chưa có yêu cầu nhận đồ nào',
+                      ),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),
                       itemCount: filteredList.length,
@@ -1317,7 +1351,6 @@ Future<void> _loadPendingClaimCount() async {
                                 ),
 
                                 // If Accepted -> Show secret handover code
-                                
 
                                 // Admin note if exists
                                 if (adminNote != null &&
@@ -1438,10 +1471,10 @@ Future<void> _loadPendingClaimCount() async {
                                           ElevatedButton.icon(
                                             onPressed: () =>
                                                 _showConfirmHandoverDialog(
-                                                    claimId,
-                                                    postTitle,
-                                                    claimantName,
-                                                    ),
+                                              claimId,
+                                              postTitle,
+                                              claimantName,
+                                            ),
                                             icon: const Icon(
                                                 Icons.handshake_outlined,
                                                 size: 15,
@@ -1464,7 +1497,7 @@ Future<void> _loadPendingClaimCount() async {
                                                   VisualDensity.compact,
                                             ),
                                           ),
-                                                                                ] else if (status == 'completed' ||
+                                        ] else if (status == 'completed' ||
                                             status == 'resolved' ||
                                             status == 'rejected' ||
                                             status == 'cancelled') ...[
@@ -2010,7 +2043,7 @@ Future<void> _loadPendingClaimCount() async {
                   '/admin/claims/$claimId/accept',
                   data: {'admin_note': noteController.text.trim()},
                 );
-                
+
                 if (mounted) {
                   showDialog(
                     context: context,
@@ -2089,135 +2122,162 @@ Future<void> _loadPendingClaimCount() async {
     final codeController = TextEditingController();
     final noteController = TextEditingController(
         text: 'Đã nhận đồ trực tiếp tại quầy, đối chiếu thẻ SV hợp lệ');
+    String? errorMessage;
+    bool isSubmitting = false;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận trao trả tại quầy',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Sinh viên $claimantName nhận món đồ "$postTitle".'),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('Xác nhận trao trả tại quầy',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Sinh viên $claimantName nhận món đồ "$postTitle".'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: const Text(
+                    '• Đối chiếu mã 6 số do sinh viên cung cấp\n• Hoàn tất chuyển bài viết sang [ĐÃ TRAO TRẢ]\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
+                    style: TextStyle(
+                        fontSize: 12, color: Color(0xFF065F46), height: 1.4),
+                  ),
                 ),
-                child: const Text(
-                  '• Đối chiếu mã 6 số do sinh viên cung cấp\n• Hoàn tất chuyển bài viết sang [ĐÃ TRAO TRẢ]\n• Tự động cộng +10 điểm uy tín cho người nhặt.',
-                  style: TextStyle(
-                      fontSize: 12, color: Color(0xFF065F46), height: 1.4),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: codeController,
-                decoration: const InputDecoration(
-                  labelText: 'Mã nhận đồ bí mật (6 số)*',
-                  hintText: 'Nhập mã đối chiếu...',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.key, color: AppColors.success),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Ghi chú bàn giao',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                maxLines: 2,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-            onPressed: () async {
-              final inputCode = codeController.text.trim();
-              if (inputCode.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Vui lòng nhập mã nhận đồ để đối chiếu')),
-                );
-                return;
-              }
-              
-              try {
-                await ref.read(dioClientProvider).dio.patch(
-                  '/admin/claims/$claimId/confirm-handover',
-                  data: {
-                    'handover_code': inputCode,
-                    'admin_note': noteController.text.trim(),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: codeController,
+                  enabled: !isSubmitting,
+                  onChanged: (_) {
+                    if (errorMessage != null) {
+                      setDialogState(() => errorMessage = null);
+                    }
                   },
-                );
-                if (mounted) {
-                  Navigator.pop(ctx);
-                  showDialog(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: const Text('Hoàn tất trao trả!',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.success)),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                              'Đã trao trả món đồ "$postTitle" cho $claimantName thành công!'),
-                          const SizedBox(height: 12),
-                          const Text(
-                              '• Trạng thái bài viết: ĐÃ TRAO TRẢ\n• Điểm uy tín người nhặt: +10 điểm'),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(c),
-                            child: const Text('Đóng')),
-                      ],
-                    ),
-                  );
-                  setState(() {});
-                }
-              } on DioException catch (e) {
-                if (mounted) {
-                  final message = AppError.fromDioException(e).message;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(message),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Có lỗi khi xác nhận trao trả. Vui lòng thử lại.'),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Xác nhận trao đồ',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+                  decoration: InputDecoration(
+                    labelText: 'Mã nhận đồ bí mật (6 số)*',
+                    hintText: 'Nhập mã đối chiếu...',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.key, color: AppColors.success),
+                    isDense: true,
+                    errorText: errorMessage,
+                    errorMaxLines: 2,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  enabled: !isSubmitting,
+                  decoration: const InputDecoration(
+                    labelText: 'Ghi chú bàn giao',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  maxLines: 2,
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style:
+                  ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      final inputCode = codeController.text.trim();
+                      if (inputCode.isEmpty) {
+                        setDialogState(() {
+                          errorMessage =
+                              'Vui lòng nhập mã nhận đồ để đối chiếu';
+                        });
+                        return;
+                      }
+                      setDialogState(() {
+                        isSubmitting = true;
+                        errorMessage = null;
+                      });
+                      try {
+                        await ref.read(dioClientProvider).dio.patch(
+                          '/admin/claims/$claimId/confirm-handover',
+                          data: {
+                            'handover_code': inputCode,
+                            'admin_note': noteController.text.trim(),
+                          },
+                        );
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                        if (mounted) {
+                          showDialog(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              title: const Text('Hoàn tất trao trả!',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.success)),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      'Đã trao trả món đồ "$postTitle" cho $claimantName thành công!'),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                      '• Trạng thái bài viết: ĐÃ TRAO TRẢ\n• Điểm uy tín người nhặt: +10 điểm'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(c),
+                                    child: const Text('Đóng')),
+                              ],
+                            ),
+                          );
+                          setState(() {});
+                        }
+                      } on DioException catch (e) {
+                        if (dialogCtx.mounted) {
+                          setDialogState(() {
+                            isSubmitting = false;
+                            errorMessage = AppError.fromDioException(e).message;
+                          });
+                        }
+                      } catch (e) {
+                        if (dialogCtx.mounted) {
+                          setDialogState(() {
+                            isSubmitting = false;
+                            errorMessage =
+                                'Có lỗi khi xác nhận trao trả. Vui lòng thử lại.';
+                          });
+                        }
+                      }
+                    },
+              child: isSubmitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Xác nhận trao đồ',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3352,7 +3412,8 @@ Future<void> _loadPendingClaimCount() async {
         (isCommentMode && _reportStatusFilter == 'reviewed')
             ? 'open'
             : _reportStatusFilter;
-    final endpoint = isCommentMode ? '/admin/comment-reports' : '/admin/reports';
+    final endpoint =
+        isCommentMode ? '/admin/comment-reports' : '/admin/reports';
 
     return Column(
       children: [
@@ -3406,13 +3467,18 @@ Future<void> _loadPendingClaimCount() async {
                       child: ChoiceChip(
                         label: Text(opt.$2),
                         selected: selected,
-                        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+                        selectedColor:
+                            AppColors.primary.withValues(alpha: 0.14),
                         labelStyle: TextStyle(
-                          color: selected ? AppColors.primary : const Color(0xFF475569),
-                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                          color: selected
+                              ? AppColors.primary
+                              : const Color(0xFF475569),
+                          fontWeight:
+                              selected ? FontWeight.bold : FontWeight.w500,
                           fontSize: 12,
                         ),
-                        onSelected: (_) => setState(() => _reportStatusFilter = opt.$1),
+                        onSelected: (_) =>
+                            setState(() => _reportStatusFilter = opt.$1),
                       ),
                     );
                   }).toList(),
@@ -3427,7 +3493,8 @@ Future<void> _loadPendingClaimCount() async {
             future: ref.read(dioClientProvider).dio.get(
               endpoint,
               queryParameters: {
-                if (effectiveStatusFilter != null) 'status': effectiveStatusFilter,
+                if (effectiveStatusFilter != null)
+                  'status': effectiveStatusFilter,
                 'page': 1,
                 'limit': 50,
               },
@@ -3437,7 +3504,8 @@ Future<void> _loadPendingClaimCount() async {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm', snapshot.error, () => setState(() {}));
+                return _buildTabError('Lỗi tải danh sách báo cáo vi phạm',
+                    snapshot.error, () => setState(() {}));
               }
               final data = snapshot.data?.data as Map<String, dynamic>?;
               final items = (data?['items'] as List<dynamic>?) ?? [];
@@ -3456,16 +3524,26 @@ Future<void> _loadPendingClaimCount() async {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.verified_user_outlined, size: 64, color: AppColors.success.withValues(alpha: 0.7)),
+                              Icon(Icons.verified_user_outlined,
+                                  size: 64,
+                                  color:
+                                      AppColors.success.withValues(alpha: 0.7)),
                               const SizedBox(height: 12),
                               Text(
-                                isCommentMode ? 'Không có báo cáo bình luận nào' : 'Không có báo cáo bài viết nào',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                isCommentMode
+                                    ? 'Không có báo cáo bình luận nào'
+                                    : 'Không có báo cáo bài viết nào',
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary),
                               ),
                               const SizedBox(height: 4),
                               const Text(
                                 'Kéo xuống để làm mới dữ liệu',
-                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary),
                               ),
                             ],
                           ),
@@ -3483,7 +3561,8 @@ Future<void> _loadPendingClaimCount() async {
                 },
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index] as Map<String, dynamic>;
@@ -3728,8 +3807,7 @@ Future<void> _loadPendingClaimCount() async {
                         endpoint: '/admin/reports/$reportId',
                         targetLabel: 'bài viết',
                       ),
-                    ),  
-                  
+                    ),
                 ],
               ),
             ],
@@ -4044,8 +4122,7 @@ Future<void> _loadPendingClaimCount() async {
     }
   }
 
-
-    Future<void> _confirmDeleteClaim(
+  Future<void> _confirmDeleteClaim(
     int claimId,
     String postTitle, {
     bool isLastItemOnPage = false,
@@ -4089,8 +4166,8 @@ Future<void> _loadPendingClaimCount() async {
           .delete('/admin/claims/$claimId');
       if (!mounted) return;
 
-      final msg = (res.data?['message'] as String?) ??
-          'Đã xóa yêu cầu khỏi danh sách';
+      final msg =
+          (res.data?['message'] as String?) ?? 'Đã xóa yêu cầu khỏi danh sách';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: AppColors.success),
       );
@@ -4107,15 +4184,13 @@ Future<void> _loadPendingClaimCount() async {
       if (!mounted) return;
       String errMsg = 'Lỗi xóa yêu cầu trao trả';
       if (e is DioException && e.response?.data is Map) {
-        errMsg =
-            (e.response?.data['error']?['message'] as String?) ?? errMsg;
+        errMsg = (e.response?.data['error']?['message'] as String?) ?? errMsg;
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
       );
     }
   }
-
 
   Future<void> _confirmDeleteReportRecord({
     required String endpoint,
@@ -4142,7 +4217,8 @@ Future<void> _loadPendingClaimCount() async {
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'Xóa mục',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -4171,7 +4247,6 @@ Future<void> _loadPendingClaimCount() async {
       );
     }
   }
-
 
   Future<void> _confirmRestorePost(int postId, String postTitle) async {
     final confirmed = await showDialog<bool>(
@@ -4219,5 +4294,4 @@ Future<void> _loadPendingClaimCount() async {
       );
     }
   }
-
 }
