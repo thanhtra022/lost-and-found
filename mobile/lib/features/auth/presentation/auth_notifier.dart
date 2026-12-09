@@ -3,23 +3,32 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../data/auth_repository.dart';
 import 'auth_state.dart';
+import 'package:flutter/material.dart';
+import '../../../core/router/app_router.dart';
 
 final secureStorageProvider = Provider<SecureStorageService>((ref) {
   return SecureStorageService();
 });
 
-final dioClientProvider = Provider<DioClient>((ref) {
+final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
   final storage = ref.watch(secureStorageProvider);
-  return DioClient(storageService: storage);
+  return DioClient(
+    storageService: storage,
+    onSessionInvalidated: (reason) {
+      ref.read(authNotifierProvider.notifier).forceLogout(reason);
+    },
+  );
 });
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) {
+final Provider<AuthRepository> authRepositoryProvider =
+    Provider<AuthRepository>((ref) {
   final dioClient = ref.watch(dioClientProvider);
   final storage = ref.watch(secureStorageProvider);
   return AuthRepository(dioClient: dioClient, storageService: storage);
 });
 
-final authNotifierProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+final StateNotifierProvider<AuthNotifier, AuthState> authNotifierProvider =
+    StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final repository = ref.watch(authRepositoryProvider);
   return AuthNotifier(repository: repository);
 });
@@ -207,7 +216,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     return await uploadResult.when(
       success: (avatarUrl) async {
-        final profileResult = await repository.updateProfile(avatarUrl: avatarUrl);
+        final profileResult =
+            await repository.updateProfile(avatarUrl: avatarUrl);
         return profileResult.when(
           success: (updatedUser) {
             state = state.copyWith(user: updatedUser, errorMessage: null);
@@ -248,5 +258,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(status: AuthStatus.loading);
     await repository.logout();
     state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  void forceLogout([String? reason]) {
+    // Chống gọi trùng nhiều lần khi nhiều API cùng báo 401/403 song song
+    if (state.status == AuthStatus.unauthenticated) return;
+
+    state = AuthState(
+      status: AuthStatus.unauthenticated,
+      errorMessage: reason,
+    );
+
+    final ctx = AppRouter.rootNavigatorKey.currentContext;
+    if (ctx != null && reason != null && reason.isNotEmpty) {
+      ScaffoldMessenger.of(ctx)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(reason),
+            backgroundColor: Colors.red.shade700,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+    }
+    AppRouter.router.go('/auth');
   }
 }

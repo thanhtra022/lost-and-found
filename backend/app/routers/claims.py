@@ -18,7 +18,6 @@ from app.schemas.claim import (
     ConfirmHandoverRequest,
     CreateClaimRequest,
     RejectClaimRequest,
-    ResolveClaimRequest,
     AdminClaimResponse,
     AdminClaimCountsResponse,
     AdminClaimPageResponse,
@@ -59,7 +58,7 @@ def get_my_claims(
     stmt = (
         select(ClaimRequest)
         .options(
-            joinedload(ClaimRequest.post).joinedload(Post.images),
+            joinedload(ClaimRequest.post).selectinload(Post.images),
             joinedload(ClaimRequest.post).joinedload(Post.category),
             joinedload(ClaimRequest.post).joinedload(Post.location),
             joinedload(ClaimRequest.post).joinedload(Post.author),
@@ -175,7 +174,7 @@ def get_admin_claims(
         select(ClaimRequest)
         .options(
             joinedload(ClaimRequest.claimant),
-            joinedload(ClaimRequest.post).joinedload(Post.images),
+            joinedload(ClaimRequest.post).selectinload(Post.images),
             joinedload(ClaimRequest.post).joinedload(Post.category),
             joinedload(ClaimRequest.post).joinedload(Post.location),
             joinedload(ClaimRequest.post).joinedload(Post.author),
@@ -246,23 +245,6 @@ def cancel_claim_handover(
         reason=req.admin_note,
     )
     return AdminClaimResponse.model_validate(cancelled_claim)
-
-
-@router.patch("/admin/claims/{claim_id}/resolve", response_model=AdminClaimResponse)
-def resolve_claim_handover(
-    claim_id: int,
-    req: ResolveClaimRequest,
-    _admin: Annotated[User, Depends(require_admin)],
-    db: Annotated[Session, Depends(get_db)],
-) -> AdminClaimResponse:
-    resolved_claim = ClaimService.resolve_handover(
-        db=db,
-        claim_id=claim_id,
-        admin_id=_admin.id,
-        handover_proof_image=req.handover_proof_image,
-        admin_note=req.admin_note,
-    )
-    return AdminClaimResponse.model_validate(resolved_claim)
 
 
 @router.patch("/admin/claims/{claim_id}/reject", response_model=AdminClaimResponse)

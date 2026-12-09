@@ -2,7 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-
+from datetime import UTC, datetime
+from sqlalchemy import update
+from app.models.refresh_token import RefreshToken
 from app.core.errors import BadRequestException
 from app.core.security import get_password_hash, verify_password
 from app.deps import get_current_user, get_db
@@ -50,6 +52,12 @@ def change_password(
         raise BadRequestException(code="INVALID_OLD_PASSWORD", message="Mật khẩu cũ không chính xác")
 
     current_user.password_hash = get_password_hash(req.new_password)
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == current_user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
+        
     db.commit()
 
     return MessageResponse(message="Đổi mật khẩu thành công")

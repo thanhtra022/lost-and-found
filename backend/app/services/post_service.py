@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.errors import (
     BadRequestException,
@@ -35,6 +35,11 @@ from app.services.notification_service import NotificationService
 class PostService:
     @staticmethod
     def create_post(db: Session, req: CreatePostRequest, current_user: User) -> PostDetailResponse:
+        if req.type == PostType.FOUND and not req.images:
+            raise BadRequestException(
+                code ="FOUND_POST_REQUIRES_IMAGES",
+                message="Bài đăng loại tìm thấy cần có ít nhất một hình ảnh"
+            )
         if not db.get(Category, req.category_id):
             raise NotFoundException(code="CATEGORY_NOT_FOUND", message="Danh mục không tồn tại")
 
@@ -105,7 +110,7 @@ class PostService:
                 joinedload(Post.category),
                 joinedload(Post.location),
                 joinedload(Post.author),
-                joinedload(Post.images),
+                selectinload(Post.images),
             )
             .where(Post.status.in_([PostStatus.APPROVED, PostStatus.HANDOVER_PENDING]))
         )
@@ -268,7 +273,7 @@ class PostService:
                 joinedload(Post.category),
                 joinedload(Post.location),
                 joinedload(Post.author),
-                joinedload(Post.images),
+                selectinload(Post.images),
             )
             .where(PostBookmark.user_id == current_user.id)
             .order_by(PostBookmark.created_at.desc())
@@ -302,7 +307,7 @@ class PostService:
                 joinedload(Post.category),
                 joinedload(Post.location),
                 joinedload(Post.author),
-                joinedload(Post.images),
+                selectinload(Post.images),
             )
             .where(Post.user_id == current_user.id)
             .order_by(func.coalesce(Post.bumped_at, Post.created_at).desc())
@@ -390,7 +395,7 @@ class PostService:
                 joinedload(Post.category),
                 joinedload(Post.location),
                 joinedload(Post.author),
-                joinedload(Post.images),
+                selectinload(Post.images),
             )
             .where(Post.id == post.id)
         )
@@ -703,8 +708,8 @@ class PostService:
         return CommentResponse.model_validate(comment)
 
     @staticmethod
-    def delete_comment(db: Session, comment_id: int, current_user: User) -> dict[str, str]:
-        comment = db.scalar(select(PostComment).where(PostComment.id == comment_id))
+    def delete_comment(db: Session, post_id: int, comment_id: int, current_user: User) -> dict[str, str]:
+        comment = db.scalar(select(PostComment).where(PostComment.id == comment_id, PostComment.post_id == post_id))
         if not comment:
             raise NotFoundException(code="COMMENT_NOT_FOUND", message="Không tìm thấy bình luận")
 

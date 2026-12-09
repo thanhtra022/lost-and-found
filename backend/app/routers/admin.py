@@ -1,9 +1,9 @@
 from typing import Annotated, Literal
-
+from datetime import datetime, UTC
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import case, func, or_, select, update
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.deps import get_db, require_admin
@@ -12,6 +12,7 @@ from app.models.claim_request import ClaimRequest
 from app.models.location import Location
 from app.models.post import Post, PostStatus, PostType
 from app.models.post_report import ReportStatus
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.schemas.auth import UserResponse
 from app.schemas.master import (
@@ -53,7 +54,7 @@ def get_pending_posts(
             joinedload(Post.category),
             joinedload(Post.location),
             joinedload(Post.author),
-            joinedload(Post.images),
+            selectinload(Post.images),
         )
         .where(Post.status == PostStatus.PENDING)
         .order_by(Post.created_at.asc())
@@ -103,7 +104,7 @@ def get_all_posts(
             joinedload(Post.category),
             joinedload(Post.location),
             joinedload(Post.author),
-            joinedload(Post.images),
+            selectinload(Post.images),
         )
         .order_by(Post.created_at.desc())
         .offset((page - 1) * limit)
@@ -351,6 +352,12 @@ def toggle_user_active(
         raise BadRequestException(code="CANNOT_BLOCK_SELF", message="Không thể tự khóa tài khoản của chính mình")
 
     user.is_active = not user.is_active
+    if not user.is_active:
+        db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=datetime.now(UTC))
+        )
     db.commit()
     db.refresh(user)
     return UserResponse.model_validate(user)

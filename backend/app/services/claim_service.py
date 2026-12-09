@@ -1,5 +1,4 @@
-import random
-import string
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
@@ -8,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestException, ConflictException, NotFoundException
 from app.models.claim_request import ClaimRequest, ClaimStatus
-from app.models.post import Post, PostStatus
+from app.models.post import Post, PostStatus,PostType
 from app.models.user import User
 from app.services.notification_service import NotificationService
 
@@ -16,7 +15,7 @@ from app.services.notification_service import NotificationService
 class ClaimService:
     @staticmethod
     def generate_handover_code() -> str:
-        return "".join(random.choices(string.digits, k=6))
+        return f"{secrets.randbelow(1_000_000):06d}"
 
     @staticmethod
     def create_claim(
@@ -38,6 +37,10 @@ class ClaimService:
         if post.user_id == claimant_id:
             raise BadRequestException(
                 code="CANNOT_CLAIM_OWN_POST", message="Bạn không thể nhận lại đồ do chính mình đăng"
+            )
+        if post.type != PostType.FOUND:
+            raise BadRequestException(
+                code="POST_NOT_FOUND_TYPE_FOR_CLAIM", message="Chỉ có thể gửi yêu cầu nhận lại đồ đối với tin nhặt được"
             )
 
         existing = db.scalar(
@@ -294,6 +297,11 @@ class ClaimService:
         post = db.scalar(select(Post).where(Post.id == claim.post_id).with_for_update())
         if not post:
             raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết tương ứng")
+        if post.status !=PostStatus.HANDOVER_PENDING:
+            raise ConflictException(
+                code="INVALID_STATE_TRANSITION",
+                message="Chỉ có thể hủy trao trả khi bài viết đang ở trạng thái chờ trao trả",
+            )
 
         claim.status = ClaimStatus.CANCELLED
         claim.admin_note = reason or "Đã hủy do quá hạn nhận đồ hoặc thông tin không khớp tại quầy"
@@ -315,84 +323,6 @@ class ClaimService:
         db.commit()
         db.refresh(claim)
         return claim
-
-    @staticmethod
-    def resolve_handover(
-        db: Session,
-        claim_id: int,
-        admin_id: int,
-        handover_proof_image: str | None = None,
-        admin_note: str | None = None,
-    ) -> ClaimRequest:
-        # Atomic lock post with for update
-        claim = db.scalar(select(ClaimRequest).where(ClaimRequest.id == claim_id).with_for_update())
-        if not claim:
-            raise NotFoundException(code="CLAIM_NOT_FOUND", message="Không tìm thấy yêu cầu nhận đồ")
-
-        if claim.status != ClaimStatus.PENDING:
-            raise ConflictException(code="CLAIM_NOT_PENDING", message="Đơn nhận đồ này đã được xử lý trước đó")
-
-        post = db.scalar(select(Post).where(Post.id == claim.post_id).with_for_update())
-        if not post:
-            raise NotFoundException(code="POST_NOT_FOUND", message="Không tìm thấy bài viết tương ứng")
-
-        if post.status == PostStatus.RESOLVED:
-            raise ConflictException(
-                code="POST_ALREADY_RESOLVED", message="Món đồ này đã được trao trả cho người khác rồi"
-            )
-
-        # 1. Chấp thuận claim này + sinh mã handover
-        handover_code = ClaimService.generate_handover_code()
-        claim.status = ClaimStatus.ACCEPTED
-        claim.handover_code = handover_code
-        claim.handover_proof_image = handover_proof_image
-        claim.admin_note = admin_note
-        claim.resolved_by = admin_id
-        claim.resolved_at = datetime.now(UTC)
-
-        # 2. Khóa bài đăng sang RESOLVED
-        post.status = PostStatus.RESOLVED
-
-        # 3. Cộng +10 điểm uy tín cho người đăng nhặt đồ
-        finder = db.scalar(select(User).where(User.id == post.user_id))
-        if finder:
-            finder.reputation_score = (finder.reputation_score or 0) + 10
-
-        # 4. Tự động từ chối tất cả các đơn claim khác cùng post
-        other_claims = db.scalars(
-            select(ClaimRequest).where(
-                ClaimRequest.post_id == post.id,
-                ClaimRequest.id != claim.id,
-                ClaimRequest.status == ClaimStatus.PENDING,
-            )
-        ).all()
-
-        for other in other_claims:
-            other.status = ClaimStatus.REJECTED
-            other.admin_note = "Món đồ đã được trao trả cho chủ nhân hợp lệ khác."
-            NotificationService.create(
-                db,
-                user_id=other.claimant_id,
-                type="claim_rejected",
-                title="Đơn nhận đồ bị từ chối",
-                body=f"Món đồ trong bài '{post.title}' đã được trao trả cho chủ sở hữu khác.",
-                data={"post_id": post.id, "claim_id": other.id},
-            )
-
-        # Thông báo cho người được nhận kèm mã bí mật
-        NotificationService.create(
-            db,
-            user_id=claim.claimant_id,
-            type="claim_accepted",
-            title="Đơn nhận đồ được chấp thuận!",
-            body=f"Mã nhận đồ tại quầy của bạn là: {handover_code}. Vui lòng mang thẻ SV/CCCD đến nhận đồ.",
-            data={"post_id": post.id, "claim_id": claim.id, "handover_code": handover_code},
-        )
-
-        db.commit()
-        db.refresh(claim)
-        return claim
-
 
     @staticmethod
     def delete_finished_claim(

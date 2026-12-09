@@ -210,7 +210,7 @@ def delete_post_comment(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
-    return PostService.delete_comment(db=db, comment_id=comment_id, current_user=current_user)
+    return PostService.delete_comment(db=db, post_id=id, comment_id=comment_id, current_user=current_user)
 
 
 @router.post("/{id}/comments/{comment_id}/report")

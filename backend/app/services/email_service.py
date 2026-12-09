@@ -1,6 +1,6 @@
 import hashlib
 import logging
-import random
+import secrets
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import desc, select
@@ -15,7 +15,7 @@ logger = logging.getLogger("email_service")
 
 
 def generate_otp_code() -> str:
-    return f"{random.randint(100000, 999999)}"
+    return f"{secrets.randbelow(1_000_000):06d}"  
 
 
 def hash_otp_code(code: str) -> str:
@@ -60,14 +60,16 @@ class EmailService:
         )
         db.add(otp_record)
         db.commit()
-
-        # Luôn in OTP ra terminal để tiện debug trong quá trình phát triển
-        print("\n========================================================")
-        print(f"[EMAIL OTP] Gửi tới: {user.email}")
-        print(f"[EMAIL OTP] Mục đích: {purpose.value}")
-        print(f"[EMAIL OTP] MÃ OTP: {code} (Hết hạn sau {settings.OTP_EXPIRE_MINUTES} phút)")
-        print("========================================================\n")
-        logger.info("OTP sent to %s for %s: %s", user.email, purpose.value, code)
+        if settings.ENV == "dev":
+            # Luôn in OTP ra terminal để tiện debug trong quá trình phát triển
+            print("\n========================================================")
+            print(f"[EMAIL OTP] Gửi tới: {user.email}")
+            print(f"[EMAIL OTP] Mục đích: {purpose.value}")
+            print(f"[EMAIL OTP] MÃ OTP: {code} (Hết hạn sau {settings.OTP_EXPIRE_MINUTES} phút)")
+            print("========================================================\n")
+            logger.info("OTP sent to %s for %s: %s", user.email, purpose.value, code)
+        else:
+            logger.info("OTP sent to %s for %s", user.email, purpose.value)
 
         if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
             try:

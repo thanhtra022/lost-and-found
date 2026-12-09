@@ -55,10 +55,10 @@ async def get_current_user(
 async def require_valid_student(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> User:
-    if current_user.role != UserRole.STUDENT:
+    if current_user.role not in (UserRole.STUDENT, UserRole.LECTURER):
         raise ForbiddenException(
             code="STUDENT_ACCOUNT_REQUIRED",
-            message="Chỉ tài khoản sinh viên mới được đăng tin",
+            message="Chỉ tài khoản sinh viên hoặc giảng viên mới được đăng tin",
         )
 
     if not current_user.is_verified:

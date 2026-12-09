@@ -37,7 +37,8 @@ class ApiEndpoints {
   static String reportPost(int id) => '/posts/$id/report';
   static String bumpPost(int id) => '/posts/$id/bump';
   static String postComments(int id) => '/posts/$id/comments';
-  static String deleteComment(int postId, int commentId) => '/posts/$postId/comments/$commentId';
+  static String deleteComment(int postId, int commentId) =>
+      '/posts/$postId/comments/$commentId';
   static const String postSearch = '/posts/search';
 
   // 6.5 Claims
@@ -62,11 +63,10 @@ class ApiEndpoints {
   static String adminReviewPost(int id) => '/admin/posts/$id/status';
   static String adminDeletePost(int id) => '/admin/posts/$id';
   static const String adminClaims = '/admin/claims';
-  static String adminResolveClaim(int id) => '/admin/claims/$id/resolve';
   static String adminRejectClaim(int id) => '/admin/claims/$id/reject';
   static const String adminUsers = '/admin/users';
   static String adminToggleUser(int id) => '/admin/users/$id/toggle-active';
   static const String adminStatistics = '/admin/statistics';
 
-    static String adminDeleteClaim(int id) => '/admin/claims/$id';
+  static String adminDeleteClaim(int id) => '/admin/claims/$id';
 }

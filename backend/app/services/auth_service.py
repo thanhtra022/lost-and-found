@@ -184,12 +184,16 @@ class AuthService:
         )
 
     @staticmethod
-    def logout(db: Session, req: RefreshTokenRequest) -> None:
+    def logout(db: Session, req: RefreshTokenRequest, current_user: User) -> None:
         try:
             payload = decode_token(req.refresh_token)
             jti = payload.get("jti")
             if jti:
-                token_record = db.scalar(select(RefreshToken).where(RefreshToken.jti == jti))
+                token_record = db.scalar(
+                    select(RefreshToken).where(
+                        RefreshToken.jti == jti, RefreshToken.user_id == current_user.id
+                    )
+                )
                 if token_record and token_record.revoked_at is None:
                     token_record.revoked_at = datetime.now(UTC)
                     db.commit()

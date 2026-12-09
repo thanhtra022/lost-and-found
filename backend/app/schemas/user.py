@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-
+import re
 from app.schemas.auth import validate_password_strength
 
 
@@ -16,6 +16,14 @@ class UpdateProfileRequest(BaseModel):
             v = v.strip()
             if len(v) < 2:
                 raise ValueError("Họ và tên tối thiểu 2 ký tự")
+        return v
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not re.match(r"^0\d{9}$", v):
+                raise ValueError("Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)")
         return v
 
 

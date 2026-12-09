@@ -362,7 +362,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) để kiểm chứng thì bài viết mới được duyệt nhé.',
+                        'Bạn hãy đem vật phẩm đến cho nhà trường (Phòng CTCT-HSSV) để kiểm chứng thì bài viết mới được duyệt nhé.',
                         style: TextStyle(
                             fontSize: 13,
                             height: 1.4,
@@ -606,7 +606,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Lưu ý: Bạn hãy đem vật phẩm đến cho nhà trường (Văn phòng Đoàn - Hội hoặc Phòng Bảo vệ) kiểm chứng để bài viết được duyệt.',
+                    'Lưu ý: Bạn hãy đem vật phẩm đến cho nhà trường (Phòng CTCT-HSSV) kiểm chứng để bài viết được duyệt.',
                     style: TextStyle(
                         fontSize: 12.5, height: 1.35, color: Color(0xFF1E3A8A)),
                   ),

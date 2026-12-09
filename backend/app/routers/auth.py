@@ -56,7 +56,7 @@ def logout(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
-    AuthService.logout(db, req)
+    AuthService.logout(db, req, current_user)
     return MessageResponse(message="Đăng xuất thành công")
 
 
