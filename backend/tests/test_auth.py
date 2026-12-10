@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -170,3 +170,37 @@ def test_register_duplicate_user_code():
     assert excinfo.value.code == "USER_CODE_EXISTS"
     assert "Mã sinh viên/cán bộ đã tồn tại" in excinfo.value.message
 
+def test_login_locks_after_five_failed_attempts(monkeypatch):
+    now = datetime.now(UTC)
+    user = User(
+        id=1,
+        email="student@caothang.edu.vn",
+        password_hash="hashed-password",
+        full_name="Test Student",
+        role=UserRole.STUDENT,
+        is_verified=True,
+        is_active=True,
+        failed_login_attempts=4,
+        lockout_until=None,
+        created_at=now,
+        updated_at=now,
+    )
+
+    db = Mock()
+    db.scalar.return_value = user
+    monkeypatch.setattr(
+        "app.services.auth_service.verify_password",
+        lambda password, hashed: False,
+    )
+
+    with pytest.raises(Exception) as excinfo:
+        AuthService.login(
+            db,
+            UserLoginRequest(
+                email="student@caothang.edu.vn",
+                password="PasswordSai123",
+            ),
+        )
+
+    assert getattr(excinfo.value, "code", "") == "LOGIN_LOCKED"
+    assert user.lockout_until is not None

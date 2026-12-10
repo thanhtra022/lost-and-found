@@ -22,6 +22,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   final _loginEmailController = TextEditingController();
   final _loginPasswordController = TextEditingController();
   bool _obscureLoginPassword = true;
+  Timer? _loginLockTimer;
+  int _loginLockSeconds = 0;
 
   // Register Form
   final _registerFormKey = GlobalKey<FormState>();
@@ -49,6 +51,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     _registerFullNameController.dispose();
     _registerPhoneController.dispose();
     _registerUserCodeController.dispose();
+    _loginLockTimer?.cancel();
     super.dispose();
   }
 
@@ -101,6 +104,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       ),
       builder: (ctx) => _OtpVerificationSheet(email: email),
     );
+  }
+
+    void _startLoginLockCountdown(int seconds) {
+    _loginLockTimer?.cancel();
+
+    setState(() {
+      _loginLockSeconds = seconds;
+    });
+
+    _loginLockTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+
+        setState(() {
+          if (_loginLockSeconds > 0) {
+            _loginLockSeconds--;
+          } else {
+            timer.cancel();
+          }
+        });
+      },
+    );
+  }
+
+  String _formatLoginLockCountdown() {
+    final minutes = _loginLockSeconds ~/ 60;
+    final seconds = _loginLockSeconds % 60;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _handleLogin() async {
@@ -159,6 +194,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             backgroundColor: AppColors.error,
           ),
         );
+      }
+      if (next.errorCode == 'LOGIN_LOCKED' &&
+        previous?.retryAfterSeconds != next.retryAfterSeconds) {
+        _startLoginLockCountdown(next.retryAfterSeconds ?? 300);
       }
     });
 
@@ -338,7 +377,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           ),
           const SizedBox(height: 8),
           ElevatedButton(
-            onPressed: state.isLoading ? null : _handleLogin,
+            onPressed:
+                state.isLoading || _loginLockSeconds > 0
+                    ? null
+                    : _handleLogin,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               backgroundColor: AppColors.primary,
@@ -347,11 +389,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 ? const SizedBox(
                     width: 22,
                     height: 22,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                    ),
                   )
-                : const Text(
-                    'Đăng nhập',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                : Text(
+                    _loginLockSeconds > 0
+                        ? 'Thử lại sau ${_formatLoginLockCountdown()}'
+                        : 'Đăng nhập',
                   ),
           ),
         ],
@@ -558,7 +604,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
     return null;
   }
 
-  String? _validatePassword(String? value) {
+    String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) {
       return 'Vui lòng nhập mật khẩu';
     }
@@ -568,10 +614,14 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
     if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
       return 'Mật khẩu phải chứa cả chữ và số';
     }
+    if (RegExp(r'\s').hasMatch(value)) {
+      return 'Mật khẩu không được chứa khoảng trắng';
+    }
     return null;
   }
 
-  Future<void> _handleSendOtp() async {
+    Future<void> _handleSendOtp() async {
+    final isResend = _step != 1;
     if (_step == 1) {
       if (!(_formKeyStep1.currentState?.validate() ?? false)) return;
     } else {
@@ -602,8 +652,12 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
         _startCountdown();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Đã gửi lại mã OTP về email của bạn!'),
+            SnackBar(
+              content: Text(
+                isResend
+                    ? 'Đã gửi lại mã OTP về email của bạn!'
+                    : 'Đã gửi mã OTP về email của bạn!',
+              ),
               backgroundColor: AppColors.primary,
             ),
           );

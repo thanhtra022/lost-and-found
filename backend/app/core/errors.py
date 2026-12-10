@@ -48,5 +48,15 @@ class ConflictException(AppException):
 
 
 class RateLimitException(AppException):
-    def __init__(self, code: str = "RATE_LIMITED", message: str = "Thao tác quá nhanh, vui lòng đợi trong giây lát"):
-        super().__init__(code=code, message=message, status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+    def __init__(
+        self,
+        code: str = "RATE_LIMITED",
+        message: str = "Thao tác quá nhanh",
+        details: list[dict[str, Any]] | None = None,
+    ):
+        super().__init__(
+            code=code,
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details=details,
+        )

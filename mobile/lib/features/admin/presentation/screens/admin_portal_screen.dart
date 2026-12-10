@@ -1763,11 +1763,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       await _loadPendingPostCount();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(decision == 'approve'
-                ? 'Đã phê duyệt bài viết #$postId thành công'
-                : 'Đã từ chối bài viết #$postId'),
+                ? 'Phê duyệt bài viết thành công'
+                : 'Đã từ chối bài viết'),
             backgroundColor:
                 decision == 'approve' ? AppColors.success : AppColors.error,
           ),

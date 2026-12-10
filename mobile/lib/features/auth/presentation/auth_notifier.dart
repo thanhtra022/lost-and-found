@@ -80,22 +80,45 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
         return true;
       },
-      failure: (error) {
-        // Nếu mã lỗi là EMAIL_NOT_VERIFIED theo SPEC §6.1 / §10
+            failure: (error) {
         if (error.code == 'EMAIL_NOT_VERIFIED') {
           state = state.copyWith(
             status: AuthStatus.unauthenticated,
             errorMessage: error.message,
+            errorCode: error.code,
+            retryAfterSeconds: null,
             requiresOtp: true,
             pendingEmail: email,
+          );
+        } else if (error.code == 'LOGIN_LOCKED') {
+          int retryAfterSeconds = 300;
+
+          if (error.details != null && error.details!.isNotEmpty) {
+            final detail = error.details!.first;
+
+            if (detail is Map && detail['retry_after_seconds'] is int) {
+              retryAfterSeconds =
+                  detail['retry_after_seconds'] as int;
+            }
+          }
+
+          state = state.copyWith(
+            status: AuthStatus.unauthenticated,
+            errorMessage: error.message,
+            errorCode: error.code,
+            retryAfterSeconds: retryAfterSeconds,
+            requiresOtp: false,
           );
         } else {
           state = state.copyWith(
             status: AuthStatus.error,
             errorMessage: error.message,
+            errorCode: error.code,
+            retryAfterSeconds: null,
             requiresOtp: false,
           );
         }
+
         return false;
       },
     );
@@ -127,6 +150,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
           requiresOtp: false,
           pendingEmail: null,
           errorMessage: null,
+          errorCode: null,
+          retryAfterSeconds: null,
         );
         return true;
       },

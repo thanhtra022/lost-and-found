@@ -1,5 +1,4 @@
 import re
-from pydantic import field_validator
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator

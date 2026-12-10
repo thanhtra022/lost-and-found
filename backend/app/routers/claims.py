@@ -42,8 +42,6 @@ def create_claim(
     )
     response = ClaimResponse.model_validate(claim)
 
-    if claim.claimant_id != current_user.id:
-        response = response.model_copy(update={"handover_code": None})
 
     return response
 
