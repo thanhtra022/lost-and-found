@@ -34,6 +34,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
   final _secretDetailsController = TextEditingController();
+  final _customCategoryController = TextEditingController();
+
+  bool get _isOtherCategorySelected {
+    final selected = _categories.where((c) => c.id == _categoryId).firstOrNull;
+    return selected?.name.trim().toLowerCase() == 'khác';
+  }
 
   List<CategoryModel> _categories = [];
   List<LocationModel> _locations = [];
@@ -68,7 +74,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   void _applyPostData(PostModel post) {
     _titleController.text = post.title;
-    _descriptionController.text = post.description;
+    final rawDesc = post.description;
+    final match = RegExp(r'^\[Loại đồ:\s*(.+?)\]\n?').firstMatch(rawDesc);
+    if (match != null) {
+      _customCategoryController.text = match.group(1)?.trim() ?? '';
+      _descriptionController.text = rawDesc.substring(match.end).trimLeft();
+    } else {
+      _descriptionController.text = rawDesc;
+    }
     _phoneController.text = post.contactPhone ?? '';
     _secretDetailsController.text = post.secretDetails ?? '';
     _hasInitializedPhone = true;
@@ -105,6 +118,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     _descriptionController.dispose();
     _phoneController.dispose();
     _secretDetailsController.dispose();
+    _customCategoryController.dispose();
     super.dispose();
   }
 
@@ -223,11 +237,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       };
     }).toList();
 
+    final customCat = _customCategoryController.text.trim();
+    final rawDescription = _descriptionController.text.trim();
+    final finalDescription =
+        (_isOtherCategorySelected && customCat.isNotEmpty)
+            ? '[Loại đồ: $customCat]\n$rawDescription'
+            : rawDescription;
+
     if (isEditing && postId != null) {
       final result = await ref.read(postsRepositoryProvider).updatePost(
             id: postId,
             title: _titleController.text,
-            description: _descriptionController.text,
+            description: finalDescription,
             categoryId: _categoryId!,
             locationId: _locationId!,
             eventTime: _eventTime,
@@ -254,7 +275,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       final result = await ref.read(postsRepositoryProvider).createPost(
             type: _type == _PostType.lost ? 'lost' : 'found',
             title: _titleController.text,
-            description: _descriptionController.text,
+            description: finalDescription,
             categoryId: _categoryId!,
             locationId: _locationId!,
             eventTime: _eventTime,
@@ -638,8 +659,33 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   ))
               .toList(),
           validator: (value) => value == null ? 'Vui lòng chọn danh mục' : null,
-          onChanged: (value) => setState(() => _categoryId = value),
+          onChanged: (value) {
+            setState(() {
+              _categoryId = value;
+              if (!_isOtherCategorySelected) {
+                _customCategoryController.clear();
+              }
+            });
+          },
         ),
+        if (_isOtherCategorySelected) ...[
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _customCategoryController,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 50,
+            decoration: _inputDecoration(
+              'Nhập tên loại đồ vật (VD: Mắt kính, Dù, Áo khoác...)',
+            ),
+            validator: (value) {
+              if (_isOtherCategorySelected &&
+                  (value == null || value.trim().isEmpty)) {
+                return 'Vui lòng nhập tên loại đồ vật';
+              }
+              return null;
+            },
+          ),
+        ],
         const SizedBox(height: 18),
         const _FieldLabel('Vị trí trong trường'),
         const SizedBox(height: 8),
@@ -656,6 +702,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           validator: (value) => value == null ? 'Vui lòng chọn vị trí' : null,
           onChanged: (value) => setState(() => _locationId = value),
         ),
+        
         const SizedBox(height: 18),
         const _FieldLabel('Thời gian xảy ra sự việc'),
         const SizedBox(height: 8),

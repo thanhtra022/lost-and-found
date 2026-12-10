@@ -258,7 +258,7 @@ def seed_database(reset: bool = False) -> None:
             users[u["key"]] = obj
         db.commit()
 
-        # 2. Danh mục đồ vật (6 danh mục)
+        # 2. Danh mục đồ vật (7 danh mục)
         categories_data = [
             ("Thẻ SV / Giấy tờ", "badge"),
             ("Thiết bị điện tử", "smartphone"),
@@ -266,6 +266,7 @@ def seed_database(reset: bool = False) -> None:
             ("Chìa khóa", "vpn_key"),
             ("Đồ dùng học tập", "menu_book"),
             ("Đồ dùng cá nhân", "watch"),
+            ("Khác", "category"),
         ]
         categories: dict[str, Category] = {}
         for name, icon in categories_data:
