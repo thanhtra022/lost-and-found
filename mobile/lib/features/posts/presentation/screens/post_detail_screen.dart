@@ -1099,15 +1099,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     ],
                                   ],
                                 ),
+                                if (post.author.reputationScore >= 10) ...[
                                 const SizedBox(height: 2),
-                                Text(
-                                  post.author.reputationScore >= 10
-                                      ? 'Người tốt việc tốt • Sinh viên Cao Thắng'
-                                      : 'Sinh viên Cao Thắng',
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary),
+                                const Text(
+                                  'Người tốt việc tốt * Cao Thắng',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
+                              ],
                               ],
                             ),
                           ),
